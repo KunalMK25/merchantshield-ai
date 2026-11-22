@@ -6,7 +6,7 @@ PURPOSE
 -------
 Produce a defensible, reproducible held-out evaluation of MerchantShield's
 fraud-detection methodology on real-world e-commerce transaction data, to
-satisfy the project requirement:
+satisfy the project's evaluation requirement:
 
   "Build a working detector with measured precision and recall on a
    held-out test set, including false-positive cost."
@@ -14,7 +14,7 @@ satisfy the project requirement:
 DATASET
 -------
 IEEE-CIS Fraud Detection — real e-commerce chargeback data from Vesta
-Corporation, released via Kaggle (2019). This is NOT Indian payment transaction
+Corporation, released via Kaggle (2019). This is NOT production transaction
 data; it is real-world card-not-present e-commerce fraud data.
 Labels represent confirmed chargebacks (isFraud=1).
 
@@ -75,7 +75,7 @@ COST MODEL
 Inherits CostAssumptions: fp_cost=50 (cost units), fn_cost_fraction=0.5.
 IEEE-CIS amounts are USD; the original model used INR. Cost figures are
 reported as "cost units" — absolute values are not comparable across datasets.
-The fp_cost=50 is an assumed illustrative value, not a measured figure.
+The fp_cost=50 is an assumed illustrative value, not a measured production figure.
 
 SCIENTIFIC INTEGRITY
 --------------------
@@ -437,7 +437,7 @@ def run_phase17(*, verbose: bool = True) -> dict:
             "type": "real_world_ecommerce_chargebacks",
             "not_committed_to_git": True,
             "note": (
-                "This is NOT Indian payment data. It is real e-commerce card-not-present "
+                "This is NOT production merchant data. It is real e-commerce card-not-present "
                 "fraud from a US payment processor. Labels = confirmed chargebacks."
             ),
         },
@@ -493,7 +493,7 @@ def run_phase17(*, verbose: bool = True) -> dict:
             "fn_cost_fraction": float(COST.fn_cost_fraction),
             "currency_note": (
                 "IEEE-CIS amounts are USD. fp_cost=50 is an illustrative "
-                "assumption, not a measured value."
+                "assumption, not a measured production value."
             ),
         },
         "threshold_selection": {

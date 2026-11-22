@@ -6,7 +6,7 @@
 
 ## 1. Objective
 
-The project requires:
+The project evaluation requires:
 
 > "Build a working detector, verifier or auto-responder for one class of loss,
 > with measured precision and recall on a held-out test set."
@@ -35,13 +35,13 @@ dataset for this evaluation:
   behavioural features (velocity, amount z-score, account familiarity).
 
 **Important caveats:**
-- This is **not Indian payment data**. It is US e-commerce card-not-present fraud from
+- This is **not production merchant data**. It is US e-commerce card-not-present fraud from
   Vesta Corporation.
 - It is not UPI, POS, or Indian merchant transaction data.
 - Fraud patterns in e-commerce (account takeover + chargeback) differ from
   MerchantShield's synthetic merchant context.
 - All results should be labelled "evaluated on IEEE-CIS real-world e-commerce data"
-  rather than "proven on Indian payment transactions."
+  rather than "proven on production merchant transactions."
 
 ---
 
@@ -249,7 +249,7 @@ on external validation data.
 - FP cost: 50 cost units per false positive (flat)
 - FN cost: 0.5 × transaction amount per missed fraud
 
-**These are illustrative assumptions, not measured values.**
+**These are illustrative assumptions, not measured production values.**
 
 At threshold 0.35: 48,139 false positives out of 114,044 legitimate transactions
 — **42.2% of legitimate transactions are incorrectly flagged**. Each represents a
@@ -386,7 +386,7 @@ and recall. Precision is structurally limited by prevalence and missing features
 
 ## 15. Limitations
 
-1. **Not Indian payment data.** IEEE-CIS is US e-commerce card-not-present fraud.
+1. **not production merchant data.** IEEE-CIS is US e-commerce card-not-present fraud.
    MerchantShield was designed for a merchant payment context (UPI/POS-style).
    Fraud patterns differ.
 
@@ -398,7 +398,7 @@ and recall. Precision is structurally limited by prevalence and missing features
    operationally expensive. Real deployment would require calibrated FP cost assumptions.
 
 4. **Cost model is illustrative.** `fp_cost=50` and `fn_cost_fraction=0.5` are
-   assumptions, not measured Vesta merchant economics.
+   assumptions, not measured real-world or Vesta merchant economics.
 
 5. **D11 proxy for account age.** 47.3% of rows have `account_age_days=0` due to
    missing D11. Despite this, it ranks 6th in importance — a degraded but non-trivial
@@ -431,7 +431,7 @@ and recall. Precision is structurally limited by prevalence and missing features
 | Honest metric reporting | **YES** | Poor precision reported honestly with structural explanation |
 
 **What remains unproven:**
-- Performance on actual Indian payment transaction data
+- Performance on actual production merchant data
 - Generalisation to UPI/POS/Indian merchant fraud patterns
 - Threshold and cost-model calibration on real merchant economics
 - Performance under concept drift or adversarial fraud adaptation
@@ -456,7 +456,7 @@ The Phase 17 experiment provides the strongest available evidence:
 - The frozen production model (`lgbm_v1`) does **not** transfer to IEEE-CIS
   (ROC-AUC 0.443) — a separately documented finding that is unchanged by Phase 17.
 
-The system answers the project's core question with honest, defensible metrics:
+The system answers the core evaluation question with honest, defensible metrics:
 
 > *MerchantShield detects 79.8% of real-world e-commerce fraud at 6.3% precision
 > on a chronological held-out test set, with false-positive cost quantified under

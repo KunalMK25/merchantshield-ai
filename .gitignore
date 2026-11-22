@@ -37,3 +37,6 @@ test_identity.csv
 # Phase 17 model artifact (reproducible by re-running heldout_validation.py)
 phase17_lgbm.pkl
 phase17_heldout_results.json
+
+# local virtualenv
+.venv/

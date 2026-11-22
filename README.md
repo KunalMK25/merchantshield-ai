@@ -330,7 +330,7 @@ A fresh LightGBM was trained on the IEEE-CIS training split (16 features: 15 bas
 | **Actually legitimate** | 65,905 (TN) | 48,139 (FP) |
 | **Actually fraud** | 821 (FN) | 3,243 (TP) |
 
-> *IEEE-CIS is US e-commerce data from Vesta Corporation, not UPI/POS transactions.*
+> *IEEE-CIS is US e-commerce data from Vesta Corporation, not UPI or POS transactions.*
 
 **Low precision (6.3%) explained honestly:** The 3.5% fraud prevalence sets a
 structural ceiling; two key fraud signals (device novelty, failure-transaction ratio)
@@ -523,7 +523,7 @@ in CI). CI runs the full suite on every push to `main`.
   ROC-AUC 0.771 and 79.8% recall on IEEE-CIS real-world e-commerce data, but precision
   is 6.3% at the selected operating point. The frozen production model does not transfer
   (ROC-AUC 0.443). See [External validation](#external-validation--ieee-cis).
-- **Not Indian payment data.** The real-data evaluation uses IEEE-CIS (Vesta Corporation
+- **not production merchant data.** The real-data evaluation uses IEEE-CIS (Vesta Corporation
   US e-commerce). Not UPI, not POS, not Indian merchant transactions.
 - **No authentication.** The API and dashboard have no login/access control.
 - **No live transaction store.** Prior transaction history must be supplied per-request
