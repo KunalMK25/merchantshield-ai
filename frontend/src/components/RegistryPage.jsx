@@ -11,6 +11,7 @@ const EVENT_LABEL = {
   rolled_back: "Rolled back",
   promotion_declined: "Challenger declined",
   run_registered: "Contest run",
+  hero_recommended: "Hero recommended",
   run_imported: "Model imported",
 };
 
@@ -93,7 +94,7 @@ export default function RegistryPage() {
         <h1 className="page-title">Model registry</h1>
         <p className="page-sub">
           Every candidate is trained and scored on the same data. The one with the lowest expected
-          cost wins, and it only replaces the serving model if it clearly beats it.
+          cost wins. It is recommended as the hero only if it clearly beats the serving model, and a person approves the change.
         </p>
       </header>
 

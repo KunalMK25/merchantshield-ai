@@ -99,6 +99,6 @@ def test_the_cooldown_applies_even_when_the_margin_is_cleared_by_a_wide_gap(setu
     assert d["promoted"] is False and "challenger_cost" not in d      # declined before any scoring
 
 
-def test_the_job_defaults_are_sized_to_the_measured_noise():
-    c = RetrainConfig()
-    assert c.margin == pytest.approx(0.10) and c.cooldown_runs == 7
+def test_the_job_margin_is_sized_to_the_measured_noise():
+    # the job needs no cooldown: it only recommends, and a person decides whether to switch
+    assert RetrainConfig().margin == pytest.approx(0.10)

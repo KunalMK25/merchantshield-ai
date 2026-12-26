@@ -9,7 +9,8 @@ This module deliberately contains NO business/policy logic of its own. It:
   - validates model output before downstream processing (V2 hardening),
   - calls the EXISTING RiskExplainer.explain() (Phase 6, unchanged),
   - calls the EXISTING build_explanation_text() (Phase 6, unchanged),
-  - calls the EXISTING make_decision() (Phase 7, unchanged).
+  - calls evaluate_threats() for named payment attacks, which can only raise the action,
+  - calls the EXISTING make_decision().
 Every threshold, rule, and scoring formula is owned by those modules, imported
 here, never re-implemented.
 """
@@ -19,10 +20,11 @@ import math
 import numpy as np
 import pandas as pd
 
-from ml.features.build_features import build_features, FEATURE_COLUMNS
+from ml.features.build_features import build_features, columns_for
 from ml.evaluation.explainability import build_explanation_text
 from ml.evaluation.decision_engine import make_decision, InvalidTransactionError
 from ml.evaluation.policy import DECISION_THRESHOLD
+from ml.threats.rules import evaluate_threats
 
 from backend.services.model_loader import ModelBundle
 from backend.schemas.transaction import RiskRequest
@@ -201,7 +203,8 @@ def _build_feature_row(request: RiskRequest) -> pd.Series:
 def score_only(bundle: ModelBundle, request: RiskRequest) -> dict:
     """Probability + risk score/category. No SHAP, no decision, no audit write."""
     row = _build_feature_row(request)
-    X = pd.DataFrame([row[FEATURE_COLUMNS].astype(float).values], columns=FEATURE_COLUMNS)
+    columns = columns_for(bundle.model)
+    X = pd.DataFrame([row[columns].astype(float).values], columns=columns)
     probability = float(bundle.model.predict_proba(X)[0, 1])
 
     # V2 hardening: validate model output before downstream processing
@@ -279,9 +282,11 @@ def evaluate_full(bundle: ModelBundle, request: RiskRequest):
     prior_txn_count = len(request.prior_transactions)
 
     # Get raw probability first (with validation), then make decision
-    X = pd.DataFrame([row[FEATURE_COLUMNS].astype(float).values], columns=FEATURE_COLUMNS)
+    columns = columns_for(bundle.model)
+    X = pd.DataFrame([row[columns].astype(float).values], columns=columns)
     raw_probability = float(bundle.model.predict_proba(X)[0, 1])
     probability = _validate_model_probability(raw_probability)
+    threats = evaluate_threats(row)
 
     # Make decision BEFORE attempting SHAP (so decision is not dependent on SHAP success)
     decision = make_decision(
@@ -291,6 +296,7 @@ def evaluate_full(bundle: ModelBundle, request: RiskRequest):
         model_explanation=None,  # Will be filled in after SHAP attempt
         decision_threshold=bundle.decision_threshold,
         model_version=bundle.metadata.get("model_name"),
+        threats=threats,
     )
 
     # Attempt SHAP explanation, but it's not required for the decision
@@ -317,6 +323,7 @@ def evaluate_full(bundle: ModelBundle, request: RiskRequest):
             model_explanation=explanation.get("reasons", []),
             decision_threshold=bundle.decision_threshold,
             model_version=bundle.metadata.get("model_name"),
+            threats=threats,
         )
     except Exception as e:
         # SHAP failed, but decision is still valid

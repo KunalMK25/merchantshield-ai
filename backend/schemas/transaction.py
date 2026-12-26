@@ -38,6 +38,15 @@ class TransactionInput(BaseModel):
     status: Literal[STATUS_VALUES]  # type: ignore[valid-type]
     account_created: datetime = Field(..., description="When the customer's account was created.")
 
+    # Optional details of the payment itself. Leaving one out means "not known" and raises no signal.
+    counterparty_id: Optional[str] = Field(default=None, max_length=64, description="Who receives the money (default: the merchant).")
+    initiated_by: Optional[Literal["payer", "request"]] = Field(default=None, description="'request' when the receiver asked for the money.")
+    payment_ref: Optional[str] = Field(default=None, max_length=64, description="One-time reference of this payment.")
+    intent_amount: Optional[float] = Field(default=None, gt=0, le=10_000_000, description="Amount the customer saw at the start.")
+    intent_receiver: Optional[str] = Field(default=None, max_length=64, description="Receiver the customer saw at the start.")
+    redirect_host: Optional[str] = Field(default=None, max_length=255, description="Page the payment was completed on, if redirected.")
+    session_device: Optional[str] = Field(default=None, max_length=128, description="Device that opened the payment session.")
+
     @field_validator("transaction_id", "customer_id", "merchant_id", "device_id", "geo_region")
     @classmethod
     def _no_blank_strings(cls, v: str) -> str:

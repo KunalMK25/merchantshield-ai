@@ -59,6 +59,7 @@ class RiskEvaluateResponse(BaseModel):
     policy_reason: str
     explanation_header: str
     reasons: List[str]
+    threats: List[dict] = []  # named payment attacks: {rule_id, name, message}
     explanation_available: bool = True  # V2: indicates if SHAP succeeded
     cold_start_context: Optional[str] = None  # V2: contextual signal for 0 prior txns (NOT a SHAP contribution)
     timestamp: str

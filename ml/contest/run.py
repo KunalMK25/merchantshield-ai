@@ -3,6 +3,7 @@ Run the model contest on the project's feature data and update the registry.
 
     python -m ml.contest.run                 # all candidates, then try to promote the winner
     python -m ml.contest.run --models lightgbm xgboost
+    python -m ml.contest.run --approve NAME  # let the hero recommended by the daily job serve
     python -m ml.contest.run --rollback      # restore the previous champion
 
 The first run also imports the original lgbm_v1 as the starting champion, so a
@@ -17,6 +18,7 @@ import pandas as pd
 
 from ml.contest.runner import run_contest
 from ml.contest.selection import select_winner
+from ml.datasets.workspace import Workspace
 from ml.evaluation.cost_model import CostAssumptions
 from ml.registry.store import ModelRegistry, maybe_promote
 from ml.training.train_baseline import chronological_split
@@ -49,11 +51,18 @@ def main(argv=None):
     ap.add_argument("--margin", type=float, default=0.10, help="required relative cost improvement")
     ap.add_argument("--cooldown", type=int, default=0, help="runs a champion keeps its place (0: none, for manual runs)")
     ap.add_argument("--rollback", action="store_true")
+    ap.add_argument("--approve", metavar="NAME", help="accept the daily job's recommended hero, as NAME")
+    ap.add_argument("--workspace", help="use this dataset workspace's registry (for --approve and --rollback)")
     args = ap.parse_args(argv)
 
-    registry = ModelRegistry(args.registry)
+    registry = ModelRegistry(Workspace(args.workspace).registry_dir if args.workspace else args.registry)
     if args.rollback:
         print("Rolled back to:", json.dumps(registry.rollback(), indent=2))
+        return
+
+    if args.approve:
+        champ = registry.approve(args.approve)
+        print(f"Now serving {champ['model_name']} ({champ['run_id']}). {champ['reason']}")
         return
 
     bootstrap_champion(registry)

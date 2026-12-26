@@ -57,7 +57,7 @@ export default function ModelInfoPanel({ modelInfo, isLoading, error }) {
           <div className="model-metric-tile">
             <div className="metric-tile-label">Features</div>
             <div className="metric-tile-value">
-              {m.feature_count ?? "15"}
+              {m.feature_columns?.length ?? "—"}
             </div>
           </div>
         </div>
@@ -101,13 +101,14 @@ export default function ModelInfoPanel({ modelInfo, isLoading, error }) {
         <table style={{ width: "100%", fontSize: 12, borderCollapse: "collapse" }} aria-label="Decision policy rules">
           <thead>
             <tr>
-              <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--text-tertiary)", fontWeight: 700, borderBottom: "1px solid var(--border-subtle)", fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.05em" }}>Rule</th>
-              <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--text-tertiary)", fontWeight: 700, borderBottom: "1px solid var(--border-subtle)", fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.05em" }}>Condition</th>
-              <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--text-tertiary)", fontWeight: 700, borderBottom: "1px solid var(--border-subtle)", fontSize: 10.5, textTransform: "uppercase", letterSpacing: "0.05em" }}>Action</th>
+              <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--text-tertiary)", fontWeight: 700, borderBottom: "1px solid var(--border-subtle)", fontSize: 10.5, textTransform: "none" }}>Rule</th>
+              <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--text-tertiary)", fontWeight: 700, borderBottom: "1px solid var(--border-subtle)", fontSize: 10.5, textTransform: "none" }}>Condition</th>
+              <th style={{ textAlign: "left", padding: "4px 8px", color: "var(--text-tertiary)", fontWeight: 700, borderBottom: "1px solid var(--border-subtle)", fontSize: 10.5, textTransform: "none" }}>Action</th>
             </tr>
           </thead>
           <tbody>
             {[
+              ["THREAT_*",                "an attack rule matched",       "STEP_UP_VERIFICATION or BLOCK"],
               ["CRITICAL_BLOCK",          "p ≥ 0.80",                     "BLOCK"],
               ["HIGH_STEP_UP",            "p ≥ 0.40",                     "STEP_UP_VERIFICATION"],
               ["MEDIUM_AMOUNT_ESCALATION","p ≥ 0.15 and amt ≥ ₹25,000",  "STEP_UP_VERIFICATION"],

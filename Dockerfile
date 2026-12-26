@@ -87,13 +87,13 @@ RUN python ml/data/generate_synthetic.py && \
     python ml/features/build_features.py
 
 # Seed a small demo state so the registry, retraining, drift and alert pages are not empty on first view:
-# two ordinary simulated days, then one with an injected spending shift (about a minute at build time).
+# sixty blended days of history, then two daily runs so yesterday and today can be compared.
 # Disable with: docker build --build-arg SEED_DEMO=0 .
 ARG SEED_DEMO=1
 RUN if [ "$SEED_DEMO" = "1" ]; then \
-        python -m ml.retrain.job --models lightgbm xgboost && \
-        python -m ml.retrain.job --models lightgbm xgboost && \
-        python -m ml.retrain.job --models lightgbm xgboost --drift amount_scale=2.5 ; \
+        python -m ml.data.blend --prepare && \
+        python -m ml.retrain.job --workspace blend --models lightgbm xgboost && \
+        python -m ml.retrain.job --workspace blend --models lightgbm xgboost ; \
     fi
 
 # 8000 by default. Hosts such as Render and Hugging Face Spaces choose the port and pass it as $PORT.

@@ -1,6 +1,6 @@
 # API Documentation (Phase 8)
 
-> This document covers the scoring endpoints (`/health`, `/model/info`, `/risk/*`, `/audit-log`). The registry, retraining, monitoring and alert-queue endpoints are listed in the root README and described live at `/docs`.
+> This document covers the scoring endpoints (`/health`, `/model/info`, `/risk/*`, `/audit-log`). The registry, retraining, monitoring and alert-queue endpoints are listed in the root README and described live at `/docs`. `/risk/evaluate` also accepts seven optional fields about the payment session and returns `threats`, the attack rules that matched.
 
 
 ## Request → response flow

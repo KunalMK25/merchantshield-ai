@@ -13,15 +13,16 @@ from ml.features.build_features import FEATURE_COLUMNS
 
 
 def run_contest(train, val, test=None, names=None, cost: CostAssumptions = None,
-                min_recall: float = 0.8, seed: int = 42):
+                min_recall: float = 0.8, seed: int = 42, columns=None):
     cost = cost or CostAssumptions()
+    columns = list(columns or FEATURE_COLUMNS)
     names = list(names or CANDIDATES)
     unknown = [n for n in names if n not in CANDIDATES]
     if unknown:
         raise ValueError(f"Unknown candidate(s): {unknown}")
 
-    X, y = train[FEATURE_COLUMNS], train["is_fraud"].values
-    Xv, yv, av = val[FEATURE_COLUMNS], val["is_fraud"].values, val["amount"].values
+    X, y = train[columns], train["is_fraud"].values
+    Xv, yv, av = val[columns], val["is_fraud"].values, val["amount"].values
 
     entries = []
     for name in names:
@@ -33,7 +34,7 @@ def run_contest(train, val, test=None, names=None, cost: CostAssumptions = None,
         threshold, val_metrics = pick_threshold(yv, model.predict_proba(Xv)[:, 1], av, cost, min_recall)
         test_metrics = None
         if test is not None:
-            test_prob = model.predict_proba(test[FEATURE_COLUMNS])[:, 1]
+            test_prob = model.predict_proba(test[columns])[:, 1]
             test_metrics = evaluate_at(test["is_fraud"].values, test_prob, test["amount"].values,
                                        cost, threshold)
         entries.append({

@@ -29,6 +29,7 @@ services:
       - audit_data:/app/backend/data
       - registry_data:/app/ml/registry_store   # model registry
       - ops_data:/app/ml/data_store            # daily batches, logs, alert queue
+      - blend_data:/app/ml/workspaces          # the same, for the blended data that is served by default
     environment:
       # Retrain automatically every N hours (0 disables). Needs the single worker this image runs.
       MS_RETRAIN_INTERVAL_HOURS: ${MS_RETRAIN_INTERVAL_HOURS:-24}
@@ -47,4 +48,6 @@ volumes:
   registry_data:
     driver: local
   ops_data:
+    driver: local
+  blend_data:
     driver: local

@@ -17,7 +17,7 @@ import pandas as pd
 import shap
 from sklearn.ensemble import RandomForestClassifier
 
-from ml.features.build_features import FEATURE_COLUMNS
+from ml.features.build_features import columns_for
 
 # ---------------------------------------------------------------------------
 # Human-readable templates, keyed by feature name.
@@ -79,12 +79,31 @@ _TEMPLATES = {
         else "Transaction occurred during normal daytime hours, which decreased risk"
     ),
     "day_of_week": lambda v, s: f"Transaction occurred on day-of-week {int(v)}, which {_direction_word(s)} risk",
+    "ref_reused": lambda v, s: (
+        f"Payment reference {'was already used in a completed payment' if v else 'has not been used before'}, "
+        f"which {_direction_word(s)} risk"),
+    "request_from_new_party": lambda v, s: (
+        f"{'Money was requested by someone this customer has never paid' if v else 'Not a money request from someone new'}, "
+        f"which {_direction_word(s)} risk"),
+    "request_after_payment": lambda v, s: (
+        f"{'A new person asked for money minutes after a real payment' if v else 'No new request right after a payment'}, "
+        f"which {_direction_word(s)} risk"),
+    "amount_changed_ratio": lambda v, s: (
+        f"Amount {f'changed by {v:.0%} during the payment' if v else 'did not change during the payment'}, "
+        f"which {_direction_word(s)} risk"),
+    "receiver_changed": lambda v, s: (
+        f"Receiver {'changed' if v else 'did not change'} during the payment, which {_direction_word(s)} risk"),
+    "untrusted_redirect": lambda v, s: (
+        f"Payment {'was completed on an unknown page' if v else 'stayed on known pages'}, which {_direction_word(s)} risk"),
+    "session_device_changed": lambda v, s: (
+        f"Device {'changed' if v else 'stayed the same'} during the payment, which {_direction_word(s)} risk"),
 }
 
 
 class RiskExplainer:
     def __init__(self, model):
         self.model = model
+        self.columns = columns_for(model)
         self.explainer = shap.TreeExplainer(model)
         # Boosters explain in log-odds space; a random forest averages probabilities,
         # so its SHAP values live in probability space.
@@ -92,20 +111,20 @@ class RiskExplainer:
 
     def explain(self, feature_row: pd.Series, top_k: int = 5) -> dict:
         """
-        feature_row: a pandas Series indexed by FEATURE_COLUMNS for ONE transaction.
+        feature_row: a pandas Series indexed by feature name for ONE transaction.
         Returns a dict with fraud_probability, shap contributions, and a grounded
         list of human-readable reason strings for the top_k contributing features.
         """
-        missing = [c for c in FEATURE_COLUMNS if c not in feature_row.index]
+        missing = [c for c in self.columns if c not in feature_row.index]
         if missing:
             raise ValueError(f"Cannot explain: missing required feature(s) {missing}")
 
-        x = feature_row[FEATURE_COLUMNS].astype(float)
+        x = feature_row[self.columns].astype(float)
         if x.isna().any():
             bad = x[x.isna()].index.tolist()
             raise ValueError(f"Cannot explain: NaN/invalid value(s) for feature(s) {bad}")
 
-        X = pd.DataFrame([x.values], columns=FEATURE_COLUMNS)
+        X = pd.DataFrame([x.values], columns=self.columns)
 
         raw_prob = float(self.model.predict_proba(X)[0, 1])
 
@@ -160,7 +179,7 @@ class RiskExplainer:
         additivity_ok = abs(reconstructed_prob - raw_prob) < 1e-4
 
         contributions = []
-        for i, feat in enumerate(FEATURE_COLUMNS):
+        for i, feat in enumerate(self.columns):
             contributions.append(dict(
                 feature=feat,
                 value=float(x[feat]),

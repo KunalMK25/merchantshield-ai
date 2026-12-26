@@ -10,7 +10,7 @@ from backend.services import risk_service
 from backend.services.risk_service import FeatureGenerationError, ModelOutputError
 from backend.services.audit_service import AuditPersistenceError
 from ml.evaluation.decision_engine import InvalidTransactionError
-from ml.features.build_features import FEATURE_COLUMNS
+from ml.features.build_features import columns_for
 
 router = APIRouter()
 
@@ -54,7 +54,7 @@ def model_info(request: Request):
         selection_rule=meta.get("selection_rule", ""),
         validation_metrics_at_threshold=meta.get("validation_metrics_at_threshold", {}),
         test_metrics_at_frozen_threshold=meta.get("test_metrics_at_frozen_threshold", {}),
-        feature_columns=FEATURE_COLUMNS,
+        feature_columns=columns_for(bundle.model),
     )
 
 
@@ -170,6 +170,7 @@ def risk_evaluate(payload: RiskRequest, request: Request):
         policy_reason=decision.policy_reason,
         explanation_header=explanation_header,
         reasons=reasons,
+        threats=decision.threat_flags or [],
         explanation_available=explanation_available,
         cold_start_context=cold_start_context,
         timestamp=decision.timestamp,

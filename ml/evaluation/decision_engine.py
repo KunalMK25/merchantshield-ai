@@ -24,6 +24,8 @@ from ml.evaluation.risk_scoring import score_transaction
 
 MODEL_VERSION = "lgbm_v1"  # matches ml/models/candidate_lgbm_v1.pkl, frozen since Phase 4/5
 
+ACTION_ORDER = ["ALLOW", "ALLOW_WITH_MONITORING", "STEP_UP_VERIFICATION", "BLOCK"]
+
 
 class InvalidTransactionError(ValueError):
     """Raised when the decision engine is given invalid or incomplete inputs."""
@@ -74,6 +76,7 @@ class DecisionRecord:
     policy_reason: str
     timestamp: str
     model_explanation: Optional[list] = None
+    threat_flags: Optional[list] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -87,6 +90,7 @@ def make_decision(
     timestamp: Optional[str] = None,
     decision_threshold: Optional[float] = None,
     model_version: Optional[str] = None,
+    threats: Optional[dict] = None,
 ) -> DecisionRecord:
     """
     Produces a complete, structured, reproducible decision record.
@@ -114,6 +118,13 @@ def make_decision(
         threshold = float(decision_threshold)
         rule = evaluate_policy_at(probability, amt, threshold)
 
+    action, rule_id, reason = rule.action, rule.rule_id, rule.reason
+    flags = (threats or {}).get("flags") or []
+    if flags and ACTION_ORDER.index(threats["action"]) > ACTION_ORDER.index(action):
+        # A named payment attack can raise the action; it can never lower what the model asked for.
+        action, rule_id = threats["action"], f"THREAT_{flags[0]['rule_id']}"
+        reason = " ".join(f["message"] for f in flags)
+
     ts = timestamp or datetime.now(timezone.utc).isoformat()
 
     return DecisionRecord(
@@ -123,9 +134,10 @@ def make_decision(
         threshold=threshold,
         risk_score=risk["risk_score"],
         risk_category=risk["risk_category"],
-        action=rule.action,
-        policy_rule_id=rule.rule_id,
-        policy_reason=rule.reason,
+        action=action,
+        policy_rule_id=rule_id,
+        policy_reason=reason,
         timestamp=ts,
         model_explanation=model_explanation,
+        threat_flags=flags,
     )

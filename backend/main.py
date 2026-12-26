@@ -27,6 +27,7 @@ from backend.api.routes import router
 from backend.api.registry_routes import router as registry_router
 from backend.api.retrain_routes import router as retrain_router
 from backend.api.monitoring_routes import router as monitoring_router
+from backend.api.threat_routes import router as threat_router
 from backend.api.case_routes import router as case_router
 from ml.cases.store import CaseStore
 from ml.registry.store import ModelRegistry
@@ -77,16 +78,18 @@ async def lifespan(app: FastAPI):
         logger.error(f"CASE STORE UNAVAILABLE: {e}")
         app.state.cases_store = None
     app.state.retrain_scheduler = None
-    if settings.RETRAIN_INTERVAL_HOURS > 0:
-        from ml.retrain.job import RetrainConfig, run_daily_job
-        from ml.retrain.scheduler import RetrainScheduler
+    if settings.RETRAIN_INTERVAL_HOURS > 0 or settings.RETRAIN_AT_MIDNIGHT:
+        from ml.retrain.job import nightly_config, run_daily_job
+        from ml.retrain.scheduler import RetrainScheduler, next_midnight
+        timing = (dict(next_run=next_midnight, run_at_start=True) if settings.RETRAIN_AT_MIDNIGHT
+                  else dict(interval_seconds=settings.RETRAIN_INTERVAL_HOURS * 3600))
         scheduler = RetrainScheduler(
-            lambda: run_daily_job(RetrainConfig(data_dir=settings.DATA_STORE_DIR,
-                                                registry_dir=settings.REGISTRY_DIR)),
-            interval_seconds=settings.RETRAIN_INTERVAL_HOURS * 3600)
+            lambda: run_daily_job(nightly_config(settings.WORKSPACE, settings.DATA_STORE_DIR, settings.REGISTRY_DIR)),
+            **timing)
         scheduler.start()
         app.state.retrain_scheduler = scheduler
-        logger.info(f"Automatic retraining every {settings.RETRAIN_INTERVAL_HOURS:g} h")
+        logger.info("Automatic retraining " + ("at midnight" if settings.RETRAIN_AT_MIDNIGHT
+                                               else f"every {settings.RETRAIN_INTERVAL_HOURS:g} h"))
 
     yield
 
@@ -108,6 +111,7 @@ app.include_router(registry_router)
 app.include_router(retrain_router)
 app.include_router(monitoring_router)
 app.include_router(case_router)
+app.include_router(threat_router)
 
 # CORS is only needed when the frontend runs as a separate dev-server process
 # (`npm run dev` on a different port) against this API during development. The

@@ -51,3 +51,11 @@ def status(request: Request):
 def log(request: Request, limit: int = 30):
     runs = _read_log(_data_dir(request))
     return {"runs": list(reversed(runs))[: max(1, min(limit, 200))]}
+
+
+@router.get("/comparison", summary="Yesterday against today, from the latest successful run")
+def comparison(request: Request):
+    for run in reversed(_read_log(_data_dir(request))):
+        if run.get("status") == "ok" and run.get("comparison"):
+            return {k: run.get(k) for k in ("comparison", "day_check", "threats", "decision", "finished_at")}
+    return {"comparison": None}

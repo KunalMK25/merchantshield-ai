@@ -7,11 +7,11 @@ fraud probability with a trained model, explains that estimate with SHAP, and re
 bounded action (allow / monitor / step-up / block) using a transparent, rule-based policy —
 never an irreversible financial action.
 
-Around that core it runs a full model lifecycle: every day it generates fresh data, retrains
-five competing models, promotes a winner only if it clearly beats the current one (and starts
-serving it without a restart), watches the incoming data for drift, flags accounts that look
-unusual for their own owner, and hands those flags to a human analyst who decides whether to
-place a temporary hold. The system only ever recommends; people decide.
+Around that core it runs a full model lifecycle: every midnight it adds the day that just ended,
+retrains five competing models and recommends a hero for the day. A person approves any change of
+model. It names attacks on the payment itself (copied payments, fake requests, changes on the way,
+popups and redirects, session takeovers), watches the data for drift, and flags accounts that look
+unusual for their own owner. The system only ever recommends; people decide.
 
 > **Scope.** A final-year project built on synthetic transaction data. Not connected to any real
 > payment processor, account or customer: holds, closures and customer notices are simulated.
@@ -434,13 +434,48 @@ page. The registry API (`/registry/*`) is read-only on purpose. See [Daily retra
 On the repo's synthetic data XGBoost narrowly wins validation (about 2% lower cost) but is worse on
 the held-out test set, so the margin correctly keeps LightGBM as champion.
 
+## Attacks on the payment itself
+
+Seven signals and five plain rules look for attacks on a payment rather than on an account
+(`ml/features/threat_features.py`, `ml/threats/rules.py`):
+
+| Rule | What it looks for |
+|---|---|
+| `COPIED_PAYMENT` | A payment reference that was already used |
+| `FAKE_REQUEST` | A stranger's request right after a real payment |
+| `CHANGED_MIDWAY` | An amount or receiver that differs from what the customer approved |
+| `UNSAFE_REDIRECT` | The payment finished on a page that is not trusted |
+| `DEVICE_SWITCH` | The payment started on one device and finished on another |
+
+A rule can make the action stricter, never softer. The same signals are also model features. Trained
+twice on the same payments and tested on 33,465 later ones holding 125 simulated attacks, XGBoost caught
+84 attacks without the signals and 114 with them; the rules alone caught 110.
+`python -m ml.threats.signal_study` repeats the comparison.
+
+**All attacks are simulated**, so these numbers show how well simulated attacks are caught, not how a
+real bank would do. Someone who only listens and changes nothing leaves no trace in payment data.
+
 ## Daily retraining
 
-A retraining cycle extends the data by one simulated day, retrains every candidate, and lets the
-contest winner replace the serving model only if it clearly beats it.
+The nightly run works on its own dataset, a blend whose shape (amounts, hours, categories, fraud share) is
+measured from the public datasets below. Those datasets are themselves simulated. The original data and
+the frozen model are never touched.
 
 ```bash
-python -m ml.retrain.job                      # one cycle: new day, retrain, maybe promote
+python -m ml.data.blend --prepare                       # once: 60 days of history
+python -m ml.retrain.job --workspace blend --catch-up   # add every day up to yesterday, retrain, recommend
+python -m ml.contest.run --workspace blend --approve NAME   # a person accepts the recommended model
+```
+
+After the first run the API serves this dataset by itself and repeats the run every midnight while it is
+open, adding missed days when it starts. `MS_RETRAIN_INTERVAL_HOURS=0` switches that off; any other number
+sets a fixed interval. The **Daily hero** page compares the two latest days and tests yesterday's models on
+today's payments, which none of them had seen.
+
+The commands below work on the original demo data:
+
+```bash
+python -m ml.retrain.job                      # one cycle: new day, retrain, recommend
 python -m ml.retrain.job --days 3             # catch up several days
 python -m ml.retrain.job --drift amount_scale=2.5   # shift the world on purpose (for drift demos)
 ```
@@ -451,14 +486,10 @@ python -m ml.retrain.job --drift amount_scale=2.5   # shift the world on purpose
   device/region novelty. Daily batches are stored under `ml/data_store/` (git-ignored).
 - **Rolling split.** The latest 10 days are held out for testing and the 10 before for validation.
   On the original 60 days this reproduces the project's train/validation/test boundaries exactly.
-- **Scheduling.** Three ways, in order of how well they work: start the API with `MS_RETRAIN_INTERVAL_HOURS=24`
-  and it retrains itself (single process; this is what a deployment uses); on a Mac run
-  `scripts/install_launchd.sh`, a launchd agent that runs at 02:00 and catches up after the laptop wakes; or
-  plain cron on Linux. **Do not use cron on macOS for a project under Desktop, Documents or Downloads**: macOS
-  privacy protection makes cron fail with "Operation not permitted" when it reads those folders, silently, so the
-  nightly job never runs (verified on this project by a probe job) unless cron is given Full Disk Access.
-  A file lock stops two runs overlapping, and every run is logged to `ml/data_store/retrain_log.jsonl`.
-- **A promoted model serves immediately.** The API follows the registry's champion pointer and swaps
+- **Scheduling.** The API schedules itself (single process). With several workers, switch that off and use cron
+  on Linux. macOS privacy protection stops cron from reading Desktop, Documents and Downloads, so use the API there.
+  A file lock stops two runs overlapping, and every run is logged to `retrain_log.jsonl`.
+- **An approved model serves immediately.** The API follows the registry's champion pointer and swaps
   the model in without a restart. Each model keeps its own cost-optimal threshold, which now drives
   the flag boundary and the decision record (the frozen policy is unchanged for `lgbm_v1`). If a new
   champion's file cannot be loaded, the previous model keeps serving.
@@ -469,11 +500,9 @@ python -m ml.retrain.job --drift amount_scale=2.5   # shift the world on purpose
   promotions below 2% needs a 20% margin, at which a clearly better challenger gets through only 13% of the
   time), and statistical tests on the saving (a paired bootstrap, then a sign-flip permutation test; both still
   called equivalent models significantly different on 9% to 10% of windows at a nominal 1%, because the cost
-  difference is dominated by a few rare, large missed frauds). What works is a **cooldown**: a promoted model
-  keeps its place for at least 7 daily runs (`--cooldown`), and the margin is 10%, sized to that noise. The
-  cooldown bounds swaps directly; the margin only trims the noise. The first champion is never delayed.
-  Trade-off: a genuinely better model can wait up to a week, and small real gains (under about 10%) are mostly
-  never adopted.
+  difference is dominated by a few rare, large missed frauds). The daily job therefore only
+  recommends: a challenger must beat the serving model by 10%, and a person approves the change. The replay study
+  below was made earlier, when the job promoted models itself with a 7-run cooldown.
 
 ## Drift and anomaly monitoring
 
@@ -819,6 +848,8 @@ FastAPI backend with interactive docs at `/docs`. Full contract in
 | GET | `/audit-log` | Recent persisted decisions |
 | GET | `/registry/champion`, `/registry/runs`, `/registry/runs/{id}`, `/registry/events` | Model registry (read-only) |
 | GET | `/retrain/status`, `/retrain/log` | Scheduler state and retraining history (read-only) |
+| GET | `/registry/recommendation`, `/retrain/comparison` | Recommended hero; yesterday against today (read-only) |
+| GET | `/threats/scenarios`, `/threats/live`, `/threats/signal-study` | Attack demos, a sample of the latest day, results with and without the signals |
 | GET | `/monitoring/drift/latest`, `/monitoring/drift/history`, `/monitoring/anomalies/latest` | Drift and flagged accounts (read-only) |
 | GET | `/cases/summary`, `/cases/alerts`, `/cases/alerts/{id}`, `/cases/accounts`, `/cases/events` | Alert queue (read) |
 | POST | `/cases/alerts/{id}/hold`, `/cases/alerts/{id}/dismiss` | Analyst decisions on an alert |
@@ -838,16 +869,17 @@ original evaluation pages.
 
 | Page | What it shows |
 |---|---|
-| **Evaluate** | Score a demo scenario or manual transaction: probability, risk score, the action verbatim, SHAP reasons and contributions |
-| **Model & audit** | The serving model's metadata, held-out metrics, decision policy and the audit log |
-| **Model registry** | The latest contest across all candidates, which one serves, and the promotion and rollback history |
-| **Retraining** | Scheduler state, simulated-day progress and the run history |
-| **Drift & anomalies** | Whether the data shifted and why, and which accounts look unusual, with reasons |
+| **Live** | Payments passing through the check; launch an attack and see it scored and named |
+| **Score a payment** | A demo scenario or manual transaction: probability, action, SHAP reasons |
+| **Daily hero** | The recommended model, yesterday against today, the five-model contest |
+| **Attacks** | Attacks caught by rules and models, and what the signals added |
+| **Drift** | Whether the data shifted and why, and which accounts look unusual |
 | **Alerts** | The analyst queue, review panel, held accounts and the audit trail |
+| **Records** | Model details and decisions, contest history, daily runs |
 
 ## Screenshots
 
-Captured from the running app by [`scripts/capture_screenshots.mjs`](scripts/capture_screenshots.mjs)
+Captured from an earlier version of the interface by [`scripts/capture_screenshots.mjs`](scripts/capture_screenshots.mjs)
 (headless Chrome, no extra dependencies). All data shown is synthetic.
 
 | | |
@@ -955,12 +987,8 @@ python ml/features/build_features.py
 
 The model lifecycle (contest, daily retraining, monitoring, alerts) is driven by
 `python -m ml.contest.run`, `python -m ml.retrain.job` and `python -m ml.cases.ingest`, described in the
-sections above. To schedule retraining, set `MS_RETRAIN_INTERVAL_HOURS=24` when starting the API (single
-process only), or on a Mac run `scripts/install_launchd.sh` (and `--remove` to undo it), or on Linux use cron:
-
-```
-0 2 * * *  cd /path/to/merchantshield-ai && .venv/bin/python -m ml.retrain.job >> ml/data_store/cron.log 2>&1
-```
+sections above. Scheduling is described under
+[Daily retraining](#daily-retraining).
 
 To retrain the original study from scratch (the frozen model artifact is already committed — this is
 optional):
@@ -996,7 +1024,7 @@ the alert queue's rules (one decision per alert, closing needs a prior hold, no 
 | `test_anomaly_calibration.py`, `test_dataset_calibration.py` | Config-driven detector, quantile thresholds, validation-only tuning, test-label immunity, overlap guard |
 | `test_supervised_alerts.py`, `test_supervised_integration.py` | Account-day scores, distinct-tier thresholds, test-label immunity, job fallback and integration |
 | `test_currency_setting.py` | The dashboard's currency follows the served data |
-| `test_promotion_stability.py` | Cooldown between promotions, run counting (including imported champions), first champion never delayed |
+| `test_promotion_stability.py` | Margin and optional cooldown between promotions, run counting (including imported champions), first champion never delayed |
 | `test_creep.py` | Slow-drift windows, a gradual shift the daily check misses, cumulative features excluded, job integration |
 | `test_no_leakage.py` | Strictly-prior feature computation on the 213k-row dataset |
 | `test_ieee_external.py`, `test_card_product_features.py`, `test_phase17_validation.py` | IEEE-CIS adapter, features and held-out evaluation |
@@ -1050,7 +1078,7 @@ every hold is simulated.
   is about 13% precise on unseen days. Supervised alerts (`--alerts supervised`) reach 57% there, but need labels.
 - **Slow drift is caught only when large.** The dedicated check flags shifts of roughly +40% or more over two
   months; smaller creep goes unnoticed, and genuine seasonal change also triggers it.
-- **Champion churn is capped, not eliminated.** A 7-run cooldown and a 10% margin cut swaps on the 30-day real
+- **Champion churn is capped, not eliminated.** In the replay study, a 7-run cooldown and a 10% margin cut swaps on the 30-day real
   replay from 9 to 3, but a single validation window cannot separate small real improvements from noise, so some
   remaining swaps are probably noise and some real gains wait up to a week.
 - **No login.** The API and dashboard have no accounts. Analyst actions need a name and, only if

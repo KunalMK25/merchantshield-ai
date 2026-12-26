@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { MotionConfig, motion } from "motion/react";
 import { api, ApiError } from "./api/client";
 import TransactionForm from "./components/TransactionForm";
 import RiskResultCard from "./components/RiskResultCard";
@@ -6,7 +7,11 @@ import ExplanationPanel from "./components/ExplanationPanel";
 import AuditLogTable from "./components/AuditLogTable";
 import ModelInfoPanel from "./components/ModelInfoPanel";
 import ErrorBanner from "./components/ErrorBanner";
-import Sidebar from "./components/Sidebar";
+import TopBar from "./components/TopBar";
+import { RECORDS } from "./utils/names";
+import LivePage from "./components/LivePage";
+import HeroPage from "./components/HeroPage";
+import AttacksPage from "./components/AttacksPage";
 import StatCard from "./components/StatCard";
 import RegistryPage from "./components/RegistryPage";
 import RetrainPage from "./components/RetrainPage";
@@ -14,14 +19,17 @@ import DriftPage from "./components/DriftPage";
 import AlertsPage from "./components/AlertsPage";
 import { useTheme } from "./hooks/useTheme";
 import { setCurrency } from "./utils/currency";
+import "@fontsource/libre-caslon-display";
+import "@fontsource-variable/archivo";
 import "./styles/App.css";
+import "./styles/shell.css";
 
-const VIEWS = ["evaluate", "monitor", "registry", "retrain", "drift", "alerts"];
+const VIEWS = ["live", "hero", "attacks", "evaluate", "monitor", "registry", "retrain", "drift", "alerts"];
 
 // Each page has its own URL (#/alerts), so refresh, back and shared links land on the same page.
 function viewFromHash() {
   const id = window.location.hash.replace(/^#\/?/, "").split("?")[0];
-  return VIEWS.includes(id) ? id : "evaluate";
+  return VIEWS.includes(id) ? id : "live";
 }
 
 export default function App() {
@@ -161,23 +169,36 @@ export default function App() {
   const status = healthError
     ? { tone: "degraded", label: "API unreachable" }
     : isOk
-      ? { tone: "ok", label: "All systems operational" }
+      ? { tone: "ok", label: "Model running" }
       : { tone: "degraded", label: "Model degraded" };
 
+  const modelStats = (
+    <div className="stat-row">
+      <StatCard label="Model" value={modelName} hint={modelRun ? `Run ${modelRun}` : "Active classifier"} />
+      <StatCard label="Threshold" value={threshold} hint="Cost-optimised cut-off" />
+      <StatCard label="Precision" value={pct(m?.precision)} hint="Held-out test set" />
+      <StatCard label="Recall" value={pct(m?.recall)} hint="Fraud caught" tone="good" />
+    </div>
+  );
+
+  useEffect(() => { window.scrollTo(0, 0); }, [view]);
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className="app-shell">
-      <Sidebar view={view} onNavigate={navigate} theme={theme} onToggleTheme={toggle} status={status} alertCount={alertCount} />
+      <TopBar view={view} onNavigate={navigate} theme={theme} onToggleTheme={toggle} status={status} alertCount={alertCount} />
 
-      <main className="main-col">
-        {view === "evaluate" || view === "monitor" ? (
-        <div className="stat-row">
-          <StatCard label="Model" value={modelName} hint={modelRun ? `Run ${modelRun}` : "Active classifier"} />
-          <StatCard label="Threshold" value={threshold} hint="Cost-optimised cut-off" />
-          <StatCard label="Precision" value={pct(m?.precision)} hint="Held-out test set" />
-          <StatCard label="Recall" value={pct(m?.recall)} hint="Fraud caught" tone="good" />
-        </div>
-        ) : null}
-
+      {view === "live" ? <main><LivePage theme={theme} onEvaluated={loadAuditLog} /></main> : (
+      <motion.main key={view} className="main-col" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+        {RECORDS.some(([id]) => id === view) && (
+          <div className="subnav" role="group" aria-label="Records">
+            {RECORDS.map(([id, label]) => (
+              <button key={id} type="button" className={`btn btn-ghost${view === id ? " active" : ""}`} aria-pressed={view === id} onClick={() => navigate(id)}>{label}</button>
+            ))}
+          </div>
+        )}
+        {view === "hero" && <HeroPage theme={theme} />}
+        {view === "attacks" && <AttacksPage />}
         {view === "evaluate" && (
           <>
             <header className="page-head">
@@ -186,9 +207,7 @@ export default function App() {
                 Score a payment, see which signals drove the risk, and record the recommended action.
               </p>
             </header>
-            <p className="context-note">
-              ⓘ Prototype using synthetic data. Not connected to any live payment system.
-            </p>
+            {modelStats}
             <div className="main-grid">
               <TransactionForm onSubmit={handleEvaluate} isSubmitting={evaluateLoading} />
               <div className="stack">
@@ -217,6 +236,7 @@ export default function App() {
                 What the model was trained on, how it performed, and every decision it has made.
               </p>
             </header>
+            {modelStats}
             <div className="stack">
               <ModelInfoPanel
                 modelInfo={modelInfo}
@@ -236,7 +256,10 @@ export default function App() {
         {view === "retrain" && <RetrainPage />}
         {view === "drift" && <DriftPage />}
         {view === "alerts" && <AlertsPage onChanged={loadAlertCount} />}
-      </main>
+      </motion.main>
+      )}
+      <p className="foot-note">Final-year project on simulated payments. It recommends; people decide. Not connected to any bank or payment company.</p>
     </div>
+    </MotionConfig>
   );
 }

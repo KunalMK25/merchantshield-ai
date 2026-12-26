@@ -14,6 +14,8 @@ It only reads the raw observable columns of the event log.
 import numpy as np
 import pandas as pd
 
+from ml.features.threat_features import THREAT_FEATURE_COLUMNS, add_threat_features
+
 
 RAW_COLUMNS_USED = [
     "transaction_id", "customer_id", "merchant_id", "merchant_category",
@@ -27,6 +29,7 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     df["timestamp"] = pd.to_datetime(df["timestamp"])
     df["account_created"] = pd.to_datetime(df["account_created"])
     df = df.sort_values(["customer_id", "timestamp"]).reset_index(drop=True)
+    df = add_threat_features(df)
 
     out_frames = []
     for cid, g in df.groupby("customer_id", sort=False):
@@ -140,6 +143,15 @@ FEATURE_COLUMNS = [
     "is_night",
     "day_of_week",
 ]
+
+# The original 15 features, plus the payment-attack signals.
+ALL_FEATURE_COLUMNS = FEATURE_COLUMNS + THREAT_FEATURE_COLUMNS
+
+
+def columns_for(model) -> list:
+    """The features a model was trained on. Older models use the original 15, newer ones all of them."""
+    n = getattr(model, "n_features_in_", len(FEATURE_COLUMNS))
+    return ALL_FEATURE_COLUMNS if n == len(ALL_FEATURE_COLUMNS) else FEATURE_COLUMNS
 
 
 if __name__ == "__main__":

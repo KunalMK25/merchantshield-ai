@@ -25,6 +25,11 @@ def champion(request: Request):
     return {"champion": _registry(request).champion()}
 
 
+@router.get("/recommendation", summary="Hero recommended by the last daily run; a person approves it outside the API")
+def recommendation(request: Request):
+    return {"recommendation": _registry(request).recommendation()}
+
+
 @router.get("/runs", summary="Contest runs, newest first")
 def runs(request: Request):
     return {"runs": list(reversed(_registry(request).list_runs()))}

@@ -48,5 +48,5 @@ ml/registry_store/
 ml/data_store/
 
 # raw dataset downloads (never commit these) and prepared dataset workspaces
-data/
+/data/
 ml/workspaces/

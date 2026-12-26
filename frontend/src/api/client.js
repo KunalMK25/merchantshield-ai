@@ -76,6 +76,16 @@ export const api = {
 
   getRegistryChampion: () => request("/registry/champion"),
 
+  getRecommendation: () => request("/registry/recommendation"),
+
+  getComparison: () => request("/retrain/comparison"),
+
+  getThreatScenarios: () => request("/threats/scenarios"),
+
+  getLivePayments: () => request("/threats/live"),
+
+  getSignalStudy: () => request("/threats/signal-study"),
+
   getRegistryRuns: () => request("/registry/runs"),
 
   getRegistryEvents: () => request("/registry/events"),

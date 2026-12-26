@@ -5,12 +5,15 @@ One run does, in order:
   1. generate the next simulated day(s) of transactions, mirroring the demo data
   2. rebuild features over history + all generated days
   3. run the model contest on a rolling chronological split (latest days held out)
-  4. register the run and promote the winner only if it clearly beats the champion
+  4. register the run and recommend a hero; the serving model changes only when a person approves
+     (python -m ml.contest.run --approve NAME)
+  5. compare the day with the one before, and yesterday's models with today's unseen payments
 
 Run it from cron, or let the in-app scheduler call it:
 
     python -m ml.retrain.job                    # one simulated day, then retrain
     python -m ml.retrain.job --days 3
+    python -m ml.retrain.job --workspace blend --catch-up   # the nightly run: every day up to yesterday
     python -m ml.retrain.job --drift amount_scale=2.5   # shift the world on purpose
 
 A file lock stops two runs overlapping (cron plus the in-app scheduler, say).
@@ -25,6 +28,8 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
+from datetime import date, timedelta
+from pathlib import Path
 from typing import Optional
 
 import pandas as pd
@@ -34,14 +39,16 @@ from ml.contest.candidates import CANDIDATES
 from ml.contest.run import bootstrap_champion
 from ml.contest.runner import run_contest
 from ml.contest.selection import select_winner
+from ml.data.blend import load_profile, make_population, simulate_blend_day
 from ml.data.daily_batch import DailyStore, DriftConfig, fit_population, simulate_day, warm_up
 from ml.evaluation.cost_model import CostAssumptions
-from ml.features.build_features import FEATURE_COLUMNS, build_features
+from ml.features.build_features import ALL_FEATURE_COLUMNS, FEATURE_COLUMNS, build_features, columns_for
 from ml.monitoring.anomaly import AnomalyConfig, AnomalyDetector, account_day_table, summarize, to_records
 from ml.monitoring.drift import MIN_REFERENCE_ROWS, creep_report, drift_report
 from ml.monitoring.supervised_alerts import account_day_scores, calibrate_thresholds, detect_supervised
 from ml.datasets.workspace import Workspace
-from ml.registry.store import ModelRegistry, _clean, maybe_promote
+from ml.registry.store import ModelRegistry, _clean, recommend_hero
+from ml.retrain import daily_report
 from ml.training.train_baseline import chronological_split
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -58,8 +65,10 @@ class RetrainConfig:
     registry_dir: str = os.path.join(ROOT, "ml", "registry_store")
     models: Optional[list] = None      # default: every candidate
     days: int = 1                      # simulated days to add per run
-    margin: float = 0.10               # required relative cost improvement to replace the champion
-    cooldown_runs: int = 7             # daily runs a champion keeps its place after promotion
+    margin: float = 0.10               # relative saving needed before a new model is recommended
+    through: Optional[str] = None      # add every missing day up to this date instead of `days`
+    generator: str = "history"         # "history" continues the base data; "blend" uses ml/data/blend.py
+    n_customers: int = 2200            # population size, blend only
     val_days: int = 10
     test_days: int = 10
     seed: int = 42
@@ -80,9 +89,20 @@ class RetrainConfig:
             base_raw_path=str(ws.raw_path), data_dir=str(ws.data_dir), registry_dir=str(ws.registry_dir),
             stream_path=str(ws.stream_path) if ws.stream_path.exists() else None,
             cost=CostAssumptions(fp_cost=meta["fp_cost"], fn_cost_fraction=meta["fn_cost_fraction"]),
-            bootstrap=False)
+            bootstrap=False, generator=meta.get("generator", "history"), seed=meta.get("seed", 42),
+            n_customers=meta.get("n_customers", 2200))
         fields.update(overrides)
         return cls(**fields)
+
+
+def nightly_config(workspace=None, data_dir=None, registry_dir=None, **overrides) -> RetrainConfig:
+    """Settings of the nightly run. The blended workspace follows the calendar: it adds every day up to yesterday."""
+    if workspace is None:
+        return RetrainConfig(data_dir=data_dir, registry_dir=registry_dir, **overrides)
+    config = RetrainConfig.from_workspace(Workspace(workspace), **overrides)
+    if config.generator == "blend":
+        config.through = (date.today() - timedelta(days=1)).isoformat()
+    return config
 
 
 def rolling_split(feats: pd.DataFrame, val_days: int, test_days: int):
@@ -159,8 +179,8 @@ def _monitor(feats, sim_days, registry, data_dir, job_id, anomaly_config=None,
     champ = registry.champion()
     if champ is not None:
         model = registry.load_model(champ["run_id"], champ["model_name"])
-        score_ref = model.predict_proba(recent[FEATURE_COLUMNS])[:, 1]
-        score_cur = model.predict_proba(cur[FEATURE_COLUMNS])[:, 1]
+        score_ref = model.predict_proba(recent[columns_for(model)])[:, 1]
+        score_cur = model.predict_proba(cur[columns_for(model)])[:, 1]
     drift = drift_report(recent, baseline, cur, score_ref, score_cur)
     drift["reference"] = reference_label
     drift["creep"] = creep_report(feats, day, today=first)      # informational; never changes the daily verdict
@@ -172,7 +192,7 @@ def _monitor(feats, sim_days, registry, data_dir, job_id, anomaly_config=None,
             fallback = "no champion model yet to score with"
         else:
             try:
-                pv = account_day_scores(val_feats, model.predict_proba(val_feats[FEATURE_COLUMNS])[:, 1], origin)
+                pv = account_day_scores(val_feats, model.predict_proba(val_feats[columns_for(model)])[:, 1], origin)
                 cal = calibrate_thresholds(pv)                       # validation days only, for this model
                 pc = account_day_scores(cur, score_cur, origin)
                 flags = detect_supervised(pc, cal["critical"], cal["high"])
@@ -256,10 +276,17 @@ def run_daily_job(config: RetrainConfig = None) -> dict:
             store = DailyStore(c.data_dir)
             state = store.state(base)
             stream = _load_stream(c.stream_path, state["day0"])
+            days = c.days
+            if c.through:
+                next_date = pd.Timestamp(state["day0"]) + pd.Timedelta(days=state["next_day"])
+                days = (pd.Timestamp(c.through) - next_date).days + 1
+                if days < 1:
+                    report["status"] = "up_to_date"
+                    return report
             synth = None            # fitted lazily: a run that only replays real days never needs it
 
             new_frames, sim_days, sources = [], [], []
-            for _ in range(c.days):
+            for _ in range(days):
                 later = stream[stream["_day"] >= state["next_day"]] if stream is not None else None
                 if later is not None and len(later):
                     day = int(later["_day"].min())                    # real data: skip days with no transactions
@@ -268,14 +295,18 @@ def run_daily_job(config: RetrainConfig = None) -> dict:
                     state = {**state, "next_day": day + 1, "txn_counter": max(state["txn_counter"], int(ids.max()))}
                     sources.append("replay")
                 else:
-                    if synth is None:
+                    if synth is None and c.generator == "blend":
+                        profile = load_profile()
+                        synth = (make_population(profile, state["day0"], c.seed, c.n_customers), profile)
+                    elif synth is None:
                         profiles, merchants = fit_population(base)
                         synth = (profiles, merchants)
                         if not store.has_state():
                             state = warm_up(profiles, merchants, state, seed=c.seed)
                     day = state["next_day"]
-                    df, state = simulate_day(synth[0], synth[1], day, state, drift=drift, seed=c.seed)
-                    sources.append("synthetic")
+                    simulate = simulate_blend_day if c.generator == "blend" else simulate_day
+                    df, state = simulate(synth[0], synth[1], day, state, drift=drift, seed=c.seed)
+                    sources.append("blend" if c.generator == "blend" else "synthetic")
                 store.append_day(day, df, state)
                 new_frames.append(df)
                 sim_days.append(day)
@@ -294,11 +325,19 @@ def run_daily_job(config: RetrainConfig = None) -> dict:
             except Exception as e:  # monitoring must never stop retraining; the error is recorded
                 monitoring = {"error": f"{type(e).__name__}: {e}"}
             cost = c.cost
-            entries = run_contest(train, val, test, names=names, cost=cost, seed=c.seed)
+            new_feats = feats[feats["transaction_id"].isin(new["transaction_id"])]
+            check = daily_report.day_check(registry, new_feats, cost)
+            hero_before = registry.recommendation() or registry.champion()
+            columns = ALL_FEATURE_COLUMNS if "payment_ref" in raw_all else FEATURE_COLUMNS
+            entries = run_contest(train, val, test, names=names, cost=cost, seed=c.seed, columns=columns)
             winner = select_winner(entries)
             run_id = registry.register_run(
                 entries, data_note=f"{len(raw_all):,} rows through simulated day {sim_days[-1]}")
-            decision = maybe_promote(registry, run_id, val, cost, margin=c.margin, cooldown_runs=c.cooldown_runs)
+            decision = recommend_hero(registry, run_id, val, cost, margin=c.margin)
+            today = pd.Timestamp(state["day0"]) + pd.Timedelta(days=sim_days[-1])
+            brief = lambda h: h and {k: h.get(k) for k in ("model_name", "run_id", "threshold", "action")}
+            comparison = daily_report.two_days(raw_all, today.date(), brief(hero_before), brief(registry.recommendation()))
+            threats = _threats(registry, new_feats, c.data_dir, today.date())
 
             report.update(
                 status="ok", sim_days=sim_days, new_rows=len(new), cost=asdict(cost),
@@ -306,7 +345,8 @@ def run_daily_job(config: RetrainConfig = None) -> dict:
                 total_rows=len(raw_all), fraud_rate_total=float(raw_all["is_fraud"].mean()),
                 split={"train": len(train), "val": len(val), "test": len(test)},
                 run_id=run_id, winner=winner["name"] if winner else None,
-                decision=decision, champion=registry.champion(), monitoring=monitoring)
+                decision=decision, champion=registry.champion(), day_check=check,
+                comparison=comparison, threats=threats, monitoring=monitoring)
             return report
         except Exception as e:
             report["error"] = f"{type(e).__name__}: {e}"
@@ -314,7 +354,19 @@ def run_daily_job(config: RetrainConfig = None) -> dict:
         finally:
             report["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             report["duration_seconds"] = round(time.time() - started, 2)
-            _log(c.data_dir, report)
+            if report["status"] != "up_to_date":
+                _log(c.data_dir, report)
+
+
+def _threats(registry, new_feats, data_dir, date):
+    """Attack results for the new payments with the serving model, plus the sample for the live view."""
+    champ = registry.champion()
+    if champ is None:
+        return None
+    prob = daily_report.score(registry.load_model(champ["run_id"], champ["model_name"]), new_feats)
+    results = daily_report.threat_results(new_feats)
+    daily_report.write_live(Path(data_dir) / "live.json", new_feats, prob, results, champ, date)
+    return daily_report.threat_report(new_feats, prob, champ["threshold"], results)
 
 
 def _parse_drift(pairs):
@@ -335,13 +387,15 @@ def main(argv=None):
     ap.add_argument("--models", nargs="*")
     ap.add_argument("--margin", type=float, default=0.10,
                     help="relative cost improvement a challenger needs (sized to the measured noise)")
-    ap.add_argument("--cooldown", type=int, default=7, help="daily runs a champion keeps its place (0 disables)")
+    ap.add_argument("--catch-up", action="store_true", help="add every missing day up to yesterday; do nothing if there is none")
     ap.add_argument("--drift", nargs="*", metavar="KEY=VALUE",
                     help="amount_scale, fraud_rate_multiplier, new_device_multiplier")
     args = ap.parse_args(argv)
     try:
-        opts = dict(days=args.days, models=args.models, margin=args.margin, cooldown_runs=args.cooldown,
+        opts = dict(days=args.days, models=args.models, margin=args.margin,
                     drift=_parse_drift(args.drift))
+        if args.catch_up:
+            opts["through"] = (date.today() - timedelta(days=1)).isoformat()
         if args.alerts:
             opts["alert_source"] = args.alerts
         if args.workspace:
@@ -353,10 +407,13 @@ def main(argv=None):
     except JobAlreadyRunning as e:
         print(e)
         raise SystemExit(75)  # EX_TEMPFAIL: cron can simply try again next time
+    if report["status"] == "up_to_date":
+        print("Already up to date: every day up to yesterday is in.")
+        return
     d = report["decision"]
     print(f"day(s) {report['sim_days']} [{report['source']}]: +{report['new_rows']:,} rows "
           f"({report['new_fraud_rows']} fraud), total {report['total_rows']:,}")
-    print(f"contest winner: {report['winner']}  |  {'PROMOTED' if d['promoted'] else 'kept champion'}: {d['reason']}")
+    print(f"contest winner: {report['winner']}  |  hero: {d.get('model_name')} [{d['action']}] {d['reason']}")
     print(f"serving champion: {report['champion']['model_name']} ({report['champion']['run_id']})")
     m = report["monitoring"]
     if "error" in m:

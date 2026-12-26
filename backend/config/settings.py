@@ -16,13 +16,30 @@ PROJECT_ROOT = os.path.dirname(BACKEND_DIR)  # merchantshield-ai/
 MODEL_PATH = os.path.join(PROJECT_ROOT, "ml", "models", "candidate_lgbm_v1.pkl")
 MODEL_METADATA_PATH = os.path.join(PROJECT_ROOT, "ml", "models", "lgbm_v1_metadata.json")
 
-REGISTRY_DIR = os.environ.get("MS_REGISTRY_DIR", os.path.join(PROJECT_ROOT, "ml", "registry_store"))
-DATA_STORE_DIR = os.environ.get("MS_DATA_STORE_DIR", os.path.join(PROJECT_ROOT, "ml", "data_store"))
+
+def resolve_store(env, root):
+    """
+    (registry dir, data dir, workspace name). Explicit folders win. Otherwise the blended workspace is used
+    once it has a serving model (or the one named in MS_WORKSPACE), and the original demo data before that.
+    """
+    if not (env.get("MS_REGISTRY_DIR") or env.get("MS_DATA_STORE_DIR")):
+        name = env.get("MS_WORKSPACE") or "blend"
+        base = os.path.join(root, "ml", "workspaces", name)
+        registry = os.path.join(base, "registry_store")
+        if os.path.exists(os.path.join(registry, "champion.json")):
+            return registry, os.path.join(base, "data_store"), name
+    return (env.get("MS_REGISTRY_DIR") or os.path.join(root, "ml", "registry_store"),
+            env.get("MS_DATA_STORE_DIR") or os.path.join(root, "ml", "data_store"), None)
+
+
+REGISTRY_DIR, DATA_STORE_DIR, WORKSPACE = resolve_store(os.environ, PROJECT_ROOT)
 # Optional shared secret for analyst actions (hold/dismiss/release/close). Unset = demo mode, no token.
 ANALYST_TOKEN = os.environ.get("MS_ANALYST_TOKEN") or None
 
-# Hours between automatic retraining runs inside the API process; unset/0 = disabled (use cron instead).
+# Automatic retraining inside the API process. Unset: at midnight for the blended workspace, otherwise off.
+# A number of hours sets a fixed interval instead; 0 switches it off.
 RETRAIN_INTERVAL_HOURS = float(os.environ.get("MS_RETRAIN_INTERVAL_HOURS", "0") or 0)
+RETRAIN_AT_MIDNIGHT = WORKSPACE is not None and not os.environ.get("MS_RETRAIN_INTERVAL_HOURS")
 
 AUDIT_DB_DIR = os.path.join(PROJECT_ROOT, "backend", "data")
 AUDIT_DB_PATH = os.path.join(AUDIT_DB_DIR, "audit.db")

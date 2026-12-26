@@ -132,3 +132,26 @@ def test_log_and_status_read_the_job_log(tmp_path):
 def test_a_corrupt_log_line_is_skipped(tmp_path):
     (tmp_path / "retrain_log.jsonl").write_text('{"job_id": "ok1", "status": "ok"}\nnot json\n')
     assert [r["job_id"] for r in make_client(tmp_path).get("/retrain/log").json()["runs"]] == ["ok1"]
+
+
+# ---------------------------------------------------------- midnight mode
+
+def test_midnight_is_the_next_local_midnight():
+    from datetime import datetime
+    from ml.retrain.scheduler import next_midnight
+    evening = datetime(2026, 12, 26, 23, 59, 30).timestamp()
+    assert datetime.fromtimestamp(next_midnight(evening)) == datetime(2026, 12, 27)
+    assert datetime.fromtimestamp(next_midnight(datetime(2026, 12, 27).timestamp())) == datetime(2026, 12, 28)
+
+
+def test_midnight_mode_catches_up_at_start_then_waits_for_midnight():
+    import threading
+    from ml.retrain.scheduler import RetrainScheduler, next_midnight
+    ran = threading.Event()
+    s = RetrainScheduler(lambda: ran.set() or {"status": "up_to_date"}, next_run=next_midnight, run_at_start=True)
+    s.start()
+    try:
+        assert ran.wait(5)
+        assert s.status()["interval_hours"] is None
+    finally:
+        s.stop()

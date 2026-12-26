@@ -52,6 +52,13 @@ export const FEATURE_DISPLAY_LABELS = {
   hour_of_day: "Time of day",
   is_night: "Overnight transaction",
   day_of_week: "Day of week",
+  ref_reused: "Payment reference reuse",
+  request_from_new_party: "Request from someone new",
+  request_after_payment: "Request right after a payment",
+  amount_changed_ratio: "Amount changed during payment",
+  receiver_changed: "Receiver changed during payment",
+  untrusted_redirect: "Unknown payment page",
+  session_device_changed: "Device changed during payment",
 };
 
 export function friendlyFeatureLabel(featureKey) {

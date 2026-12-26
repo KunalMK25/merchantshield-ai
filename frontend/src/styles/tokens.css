@@ -1,71 +1,74 @@
 /* MerchantShield design tokens.
+   Two inks on slate, as on a printed banknote: ice blue for calm, saffron for attention. They are opposites,
+   so risk can move from blue to orange-red without green and stays readable with red-green colour blindness.
+
    Dark "security operations console" is the default; light is opt-in via
    <html data-theme="light">. Components only ever read these variables. */
 
 :root {
   /* ── Surfaces (dark default) ─────────────────────────────────── */
-  --bg:              #070b13;
-  --bg-gradient:     radial-gradient(1200px 600px at 85% -10%, rgba(99,102,241,0.14), transparent 60%),
-                     radial-gradient(900px 500px at -10% 10%, rgba(34,211,238,0.08), transparent 55%);
-  --surface:         #0f1522;
-  --surface-raised:  #141c2d;
-  --surface-sunken:  #0b101b;
-  --surface-inset:   #0d1320;
-  --border:          #1e2940;
-  --border-strong:   #2b3a58;
-  --border-subtle:   #172033;
+  --bg:              #141c26;
+  --bg-gradient:     none;
+  --surface:         #1b2532;
+  --surface-raised:  #22303f;
+  --surface-sunken:  #182230;
+  --surface-inset:   #16202b;
+  --border:          #2d3c4d;
+  --border-strong:   #43566b;
+  --border-subtle:   #263444;
 
   /* ── Text ────────────────────────────────────────────────────── */
-  --text-primary:   #e8edf7;
-  --text-secondary: #a3b0c7;
-  --text-tertiary:  #6f7e99;
-  --text-inverse:   #ffffff;
+  --text-primary:   #eef0ec;
+  --text-secondary: #b4c0ca;
+  --text-tertiary:  #8d9cab;
+  --text-inverse:   #17202a;
 
   /* ── Brand accent ────────────────────────────────────────────── */
-  --accent:           #6d7bff;
-  --accent-soft:      rgba(109,123,255,0.18);
-  --accent-strong:    #8c97ff;
-  --accent-muted:     rgba(109,123,255,0.09);
-  --accent-2:         #22d3ee;
+  --accent:           #f2b441;
+  --accent-soft:      rgba(242,180,65,0.18);
+  --accent-strong:    #ffcb6b;
+  --accent-muted:     rgba(242,180,65,0.09);
+  --accent-2:         #8fc8ea;
 
   /* ── Risk severity (always paired with icon + text, never colour alone) ─ */
-  --risk-low:            #34d399;
-  --risk-low-bg:         rgba(52,211,153,0.08);
-  --risk-low-border:     rgba(52,211,153,0.28);
-  --risk-low-muted:      rgba(52,211,153,0.16);
+  --risk-low:            #8fc8ea;
+  --risk-low-bg:         rgba(143,200,234,0.08);
+  --risk-low-border:     rgba(143,200,234,0.30);
+  --risk-low-muted:      rgba(143,200,234,0.16);
 
-  --risk-medium:         #fbbf24;
-  --risk-medium-bg:      rgba(251,191,36,0.08);
-  --risk-medium-border:  rgba(251,191,36,0.28);
-  --risk-medium-muted:   rgba(251,191,36,0.16);
+  --risk-medium:         #f2b441;
+  --risk-medium-bg:      rgba(242,180,65,0.08);
+  --risk-medium-border:  rgba(242,180,65,0.30);
+  --risk-medium-muted:   rgba(242,180,65,0.16);
 
-  --risk-high:           #fb923c;
-  --risk-high-bg:        rgba(251,146,60,0.09);
-  --risk-high-border:    rgba(251,146,60,0.30);
-  --risk-high-muted:     rgba(251,146,60,0.17);
+  --risk-high:           #ff9552;
+  --risk-high-bg:        rgba(255,149,82,0.09);
+  --risk-high-border:    rgba(255,149,82,0.32);
+  --risk-high-muted:     rgba(255,149,82,0.17);
 
-  --risk-critical:       #f87171;
-  --risk-critical-bg:    rgba(248,113,113,0.09);
-  --risk-critical-border:rgba(248,113,113,0.32);
-  --risk-critical-muted: rgba(248,113,113,0.18);
+  --risk-critical:       #ff6a4d;
+  --risk-critical-bg:    rgba(255,106,77,0.09);
+  --risk-critical-border:rgba(255,106,77,0.34);
+  --risk-critical-muted: rgba(255,106,77,0.18);
 
   /* ── Typography ──────────────────────────────────────────────── */
-  --font-ui:   "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --font-ui:   "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Libre Caslon Display", Baskerville, Georgia, serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* ── Shape ───────────────────────────────────────────────────── */
-  --radius-xs:  4px;
-  --radius-sm:  8px;
-  --radius-md:  12px;
-  --radius-lg:  16px;
-  --radius-xl:  22px;
+  --radius-xs:  2px;
+  --radius-sm:  3px;
+  --radius-md:  4px;
+  --radius-lg:  4px;
+  --radius-xl:  4px;
 
   /* ── Elevation ───────────────────────────────────────────────── */
   --shadow-xs:  0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-sm:  0 1px 4px rgba(0, 0, 0, 0.40), 0 1px 2px rgba(0, 0, 0, 0.30);
-  --shadow-md:  0 6px 18px rgba(0, 0, 0, 0.40), 0 2px 4px rgba(0, 0, 0, 0.30);
+  --shadow-sm:  none;
+  --shadow-md:  none;
   --shadow-lg:  0 14px 36px rgba(0, 0, 0, 0.50), 0 4px 8px rgba(0, 0, 0, 0.35);
-  --glow-accent: 0 0 0 1px rgba(109,123,255,0.35), 0 8px 28px rgba(109,123,255,0.18);
+  --glow-accent: none;
 
   /* ── Spacing scale ───────────────────────────────────────────── */
   --space-1:  4px;
@@ -89,40 +92,40 @@
 }
 
 :root[data-theme="light"] {
-  --bg:              #f0f2f5;
-  --bg-gradient:     radial-gradient(1000px 500px at 90% -10%, rgba(99,102,241,0.10), transparent 60%);
-  --surface:         #ffffff;
+  --bg:              #e6ebef;
+  --bg-gradient:     none;
+  --surface:         #f6f8f9;
   --surface-raised:  #ffffff;
-  --surface-sunken:  #f5f7fa;
-  --surface-inset:   #eef0f4;
-  --border:          #dde1ea;
-  --border-strong:   #c4cad6;
-  --border-subtle:   #e8eaef;
+  --surface-sunken:  #eef2f4;
+  --surface-inset:   #e9eef1;
+  --border:          #cbd4db;
+  --border-strong:   #a9b6c1;
+  --border-subtle:   #d9e0e5;
 
-  --text-primary:   #0f1624;
-  --text-secondary: #4a5568;
-  --text-tertiary:  #7a889e;
+  --text-primary:   #17202a;
+  --text-secondary: #435260;
+  --text-tertiary:  #5d6c7a;
   --text-inverse:   #ffffff;
 
-  --accent:           #4f46e5;
-  --accent-soft:      #e0e7ff;
-  --accent-strong:    #4338ca;
-  --accent-muted:     #eef2ff;
-  --accent-2:         #0891b2;
+  --accent:           #8a5a00;
+  --accent-soft:      #f3e3c1;
+  --accent-strong:    #6c4600;
+  --accent-muted:     #f6ecd8;
+  --accent-2:         #1c6791;
 
-  --risk-low:            #15803d;
-  --risk-low-bg:         #f0fdf4;
-  --risk-low-border:     #bbf7d0;
-  --risk-low-muted:      #dcfce7;
-  --risk-medium:         #b45309;
+  --risk-low:            #1c6791;
+  --risk-low-bg:         #e6f1f7;
+  --risk-low-border:     #a9cde1;
+  --risk-low-muted:      #d3e6f1;
+  --risk-medium:         #8a5a00;
   --risk-medium-bg:      #fffbeb;
   --risk-medium-border:  #fde68a;
   --risk-medium-muted:   #fef3c7;
-  --risk-high:           #c2410c;
+  --risk-high:           #a84408;
   --risk-high-bg:        #fff7ed;
   --risk-high-border:    #fed7aa;
   --risk-high-muted:     #ffedd5;
-  --risk-critical:       #b91c1c;
+  --risk-critical:       #b52e10;
   --risk-critical-bg:    #fef2f2;
   --risk-critical-border:#fecaca;
   --risk-critical-muted: #fee2e2;
@@ -131,7 +134,7 @@
   --shadow-sm:  0 1px 4px rgba(15, 22, 36, 0.07), 0 1px 2px rgba(15, 22, 36, 0.04);
   --shadow-md:  0 4px 12px rgba(15, 22, 36, 0.08), 0 2px 4px rgba(15, 22, 36, 0.05);
   --shadow-lg:  0 8px 24px rgba(15, 22, 36, 0.10), 0 4px 8px rgba(15, 22, 36, 0.06);
-  --glow-accent: 0 0 0 1px rgba(79,70,229,0.25), 0 8px 24px rgba(79,70,229,0.12);
+  --glow-accent: none;
 
   color-scheme: light;
 }

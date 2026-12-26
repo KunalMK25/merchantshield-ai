@@ -2,18 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import ErrorBanner from "./ErrorBanner";
 
-const CRON = "0 2 * * *  cd /path/to/merchantshield-ai && .venv/bin/python -m ml.retrain.job";
+const CRON = "0 0 * * *  cd /path/to/merchantshield-ai && .venv/bin/python -m ml.retrain.job --workspace blend --catch-up";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
 const num = (v) => (typeof v === "number" ? v.toLocaleString("en-IN") : "—");
 
 function Decision({ run }) {
   if (run.status !== "ok") return <span className="pill pill-bad">failed</span>;
-  return run.decision?.promoted ? (
-    <span className="pill pill-win">promoted</span>
-  ) : (
-    <span className="pill pill-muted">kept champion</span>
-  );
+  const d = run.decision || {};
+  if (d.promoted) return <span className="pill pill-win">{d.action === "installed" ? "first model" : "promoted"}</span>;
+  return <span className="pill pill-muted">{d.action === "switch" ? "new hero recommended" : "hero kept"}</span>;
 }
 
 export default function RetrainPage() {
@@ -46,8 +44,8 @@ export default function RetrainPage() {
       <header className="page-head">
         <h1 className="page-title">Automatic retraining</h1>
         <p className="page-sub">
-          Every cycle adds a new simulated day of transactions that mirrors the demo data, retrains
-          every candidate model, and promotes the winner only if it clearly beats the current one.
+          Every midnight adds the day that just ended, retrains five models and recommends a hero.
+          If the app was closed, missed days are added the next time it starts.
         </p>
       </header>
 
@@ -59,7 +57,7 @@ export default function RetrainPage() {
             <div className="stat-label">Schedule</div>
             <div className="stat-value mono">{sch?.enabled ? "On" : "Off"}</div>
             <div className="stat-hint">
-              {sch?.enabled ? `Every ${Number(sch.interval_hours).toFixed(2).replace(/\.?0+$/, "")} h` : "Use cron or set an interval"}
+              {sch?.enabled ? sch.interval_hours == null ? "Every midnight" : `Every ${Number(sch.interval_hours).toFixed(2).replace(/\.?0+$/, "")} h` : "Use cron or set an interval"}
             </div>
           </div>
           <div className="stat-card">
@@ -128,13 +126,13 @@ export default function RetrainPage() {
           </div>
           <div className="panel-body">
             <p className="page-sub" style={{ marginTop: 0 }}>
-              One process: set <span className="mono">MS_RETRAIN_INTERVAL_HOURS=24</span> before starting the API
-              and it retrains itself. Several workers, or a host that sleeps: use cron instead.
+              While the app is running it schedules itself. On a server with several workers, switch that off
+              with <span className="mono">MS_RETRAIN_INTERVAL_HOURS=0</span> and use cron instead.
             </p>
             <pre className="code-block">{CRON}</pre>
             <p className="context-note" style={{ margin: "12px 0 0" }}>
-              A promoted model starts serving within seconds, with no restart, and every decision records
-              which model made it. The run history above is read-only on purpose.
+              A new model starts serving only after a person approves it, and every decision records which
+              model made it.
             </p>
           </div>
         </section>

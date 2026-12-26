@@ -23,7 +23,7 @@ from pathlib import Path
 import joblib
 
 from ml.contest.selection import pick_threshold, select_winner
-from ml.features.build_features import FEATURE_COLUMNS
+from ml.features.build_features import columns_for
 
 
 class RegistryError(RuntimeError):
@@ -106,6 +106,10 @@ class ModelRegistry:
             raise RegistryError(f"No model {name!r} in run {run_id!r}")
         return joblib.load(f)
 
+    def runs_in_order(self):
+        """Oldest first, by creation time then the run's counter (imported runs are named differently)."""
+        return sorted(self.list_runs(), key=lambda r: (r["created_at"], int(r["run_id"].rsplit("_", 1)[1])))
+
     def runs_since_champion(self, run_id=None):
         """
         Daily runs registered after the champion's own run, counting up to `run_id` (default: the newest).
@@ -115,8 +119,7 @@ class ModelRegistry:
         champ = self.champion()
         if champ is None:
             return None
-        order = sorted(self.list_runs(), key=lambda r: (r["created_at"], int(r["run_id"].rsplit("_", 1)[1])))
-        ids = [r["run_id"] for r in order]
+        ids = [r["run_id"] for r in self.runs_in_order()]
         if champ["run_id"] not in ids:
             return None
         end = ids.index(run_id) if run_id in ids else len(ids) - 1
@@ -174,6 +177,27 @@ class ModelRegistry:
         self._event("promoted", **record)
         return record
 
+    # ---------------------------------------------------- recommendation
+    def recommendation(self):
+        return self._read("recommendation.json", None)
+
+    def save_recommendation(self, rec):
+        self._write("recommendation.json", rec)
+        self._event("hero_recommended", **{k: rec[k] for k in ("run_id", "model_name", "action", "reason")})
+
+    def approve(self, approved_by):
+        """A named person accepts the pending recommendation. This is the only way the daily hero starts serving."""
+        name = (approved_by or "").strip()
+        if len(name) < 2:
+            raise RegistryError("Approval needs the name of the person approving.")
+        rec = self.recommendation()
+        if not rec or rec.get("status") != "awaiting_approval":
+            raise RegistryError("There is no recommendation waiting for approval.")
+        champ = self.promote(rec["run_id"], rec["model_name"], threshold=rec["threshold"], val_cost=rec["cost"],
+                             reason=f"Approved by {name}. {rec['reason']}")
+        self._write("recommendation.json", {**rec, "status": "approved", "approved_by": name})
+        return champ
+
     def rollback(self):
         history = self.history()
         if len(history) < 2:
@@ -184,6 +208,57 @@ class ModelRegistry:
         self._write("champion.json", previous)
         self._event("rolled_back", from_run=undone["run_id"], to_run=previous["run_id"])
         return previous
+
+
+NOTHING_CAN_SERVE = "No tree-based candidate met the recall floor, so nothing can serve."
+
+
+def _best_servable(registry, run_id):
+    qualified = [c for c in registry.get_run(run_id)["candidates"]
+                 if c["tree_based"] and c["val"].get("recall_constraint_met")]
+    return min(qualified, key=lambda c: (c["val"]["cost"], c["name"])) if qualified else None
+
+
+def _on_validation(registry, run_id, name, val, cost, min_recall):
+    model = registry.load_model(run_id, name)
+    prob = model.predict_proba(val[columns_for(model)])[:, 1]
+    return pick_threshold(val["is_fraud"].values, prob, val["amount"].values, cost, min_recall)
+
+
+def recommend_hero(registry: ModelRegistry, run_id, val, cost, margin=0.10, min_recall=0.8):
+    """
+    Name today's hero without changing what serves. The best model of `run_id` and the serving model are
+    scored on the same validation payments; the new one is recommended only if it is at least `margin`
+    cheaper, otherwise the serving model stays the hero. A person applies it with ModelRegistry.approve.
+    The one exception is an empty registry, where the first model is installed so that something can serve.
+    """
+    best, champ = _best_servable(registry, run_id), registry.champion()
+    if best is None:
+        return {"promoted": False, "action": "none", "run_id": run_id, "reason": NOTHING_CAN_SERVE}
+    if champ is None:
+        champ = registry.promote(run_id, best["name"], reason="First model: nothing was serving yet.")
+        rec = {"run_id": run_id, "model_name": best["name"], "threshold": champ["threshold"], "cost": champ["val_cost"],
+               "serving_cost": None, "saving": None, "action": "installed", "status": "serving", "reason": champ["reason"]}
+        promoted = True
+    else:
+        thr, new = _on_validation(registry, run_id, best["name"], val, cost, min_recall)
+        _, old = _on_validation(registry, champ["run_id"], champ["model_name"], val, cost, min_recall)
+        saving = 1 - new["cost"] / old["cost"] if old["cost"] else 0.0
+        switch = new["recall_constraint_met"] and new["cost"] < old["cost"] * (1 - margin)
+        promoted = False
+        if switch:
+            rec = {"run_id": run_id, "model_name": best["name"], "threshold": thr, "cost": new["cost"],
+                   "action": "switch", "status": "awaiting_approval",
+                   "reason": f"{best['name']} costs {saving:.0%} less than the serving {champ['model_name']} on the same payments."}
+        else:
+            rec = {"run_id": champ["run_id"], "model_name": champ["model_name"], "threshold": champ["threshold"],
+                   "cost": old["cost"], "action": "keep", "status": "serving",
+                   "reason": f"Keep {champ['model_name']}. The best new model, {best['name']}, is not at least "
+                             f"{margin:.0%} cheaper on the same payments ({new['cost']:,.0f} against {old['cost']:,.0f})."}
+        rec.update(serving_cost=old["cost"], challenger=best["name"], challenger_cost=new["cost"], saving=saving)
+    rec["recommended_at"] = _now()
+    registry.save_recommendation(rec)
+    return {"promoted": promoted, **rec}
 
 
 def maybe_promote(registry: ModelRegistry, run_id, val, cost, margin=0.01, min_recall=0.8, cooldown_runs=0):
@@ -198,15 +273,9 @@ def maybe_promote(registry: ModelRegistry, run_id, val, cost, margin=0.01, min_r
     directly. (A paired bootstrap and a sign-flip permutation test were tried and both still promoted
     equivalent models on 9-10% of windows at a nominal 1%.) The first champion is never delayed.
     """
-    run = registry.get_run(run_id)
-    qualified = [c for c in run["candidates"]
-                 if c["tree_based"] and c["val"].get("recall_constraint_met")]
-    if not qualified:
-        return {"promoted": False, "run_id": run_id,
-                "reason": "No tree-based candidate met the recall floor, so nothing can serve."}
-    best = min(qualified, key=lambda c: (c["val"]["cost"], c["name"]))
-
-    X, y, amounts = val[FEATURE_COLUMNS], val["is_fraud"].values, val["amount"].values
+    best = _best_servable(registry, run_id)
+    if best is None:
+        return {"promoted": False, "run_id": run_id, "reason": NOTHING_CAN_SERVE}
     champ = registry.champion()
     if champ is None:
         rec = registry.promote(run_id, best["name"], reason="First champion: no incumbent to beat.")
@@ -221,10 +290,8 @@ def maybe_promote(registry: ModelRegistry, run_id, val, cost, margin=0.01, min_r
             return {"promoted": False, "run_id": run_id, "reason": reason,
                     "cooldown": {"age": age, "required": cooldown_runs}}
 
-    cand_model = registry.load_model(run_id, best["name"])
-    cand_thr, cand_m = pick_threshold(y, cand_model.predict_proba(X)[:, 1], amounts, cost, min_recall)
-    champ_model = registry.load_model(champ["run_id"], champ["model_name"])
-    _, champ_m = pick_threshold(y, champ_model.predict_proba(X)[:, 1], amounts, cost, min_recall)
+    cand_thr, cand_m = _on_validation(registry, run_id, best["name"], val, cost, min_recall)
+    _, champ_m = _on_validation(registry, champ["run_id"], champ["model_name"], val, cost, min_recall)
 
     needed = champ_m["cost"] * (1 - margin)
     detail = {"challenger_cost": cand_m["cost"], "champion_cost": champ_m["cost"], "margin": margin}
