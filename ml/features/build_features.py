@@ -11,8 +11,14 @@ This module has NO knowledge of the generator in ml/data/generate_synthetic.py.
 It only reads the raw observable columns of the event log.
 """
 
+import os
+import sys
+
 import numpy as np
 import pandas as pd
+
+# This file is also run directly as a script, when only its own folder is importable
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from ml.features.threat_features import THREAT_FEATURE_COLUMNS, add_threat_features
 

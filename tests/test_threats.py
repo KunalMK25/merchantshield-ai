@@ -137,3 +137,13 @@ def test_columns_every_model_scores_and_explains_with_what_it_was_trained_on(col
         assert columns_for(e["model"]) == list(columns), e["name"]
         if e["tree_based"]:
             assert len(RiskExplainer(e["model"]).explain(row)["contributions"]) == len(columns)
+
+
+def test_build_features_can_be_run_as_a_script_from_anywhere(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+    script = Path(__file__).resolve().parents[1] / "ml" / "features" / "build_features.py"
+    done = subprocess.run([sys.executable, "-c", f"import runpy; runpy.run_path({str(script)!r}, run_name='check')"],
+                          cwd=tmp_path, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
