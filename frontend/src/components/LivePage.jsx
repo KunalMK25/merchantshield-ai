@@ -3,12 +3,14 @@ import { AnimatePresence, animate, motion } from "motion/react";
 import { api, ApiError } from "../api/client";
 import { money } from "../utils/currency";
 import { LEVEL_VAR, prefersStill } from "../utils/engraving";
+import { count, day as dayName } from "../utils/names";
 import ErrorBanner from "./ErrorBanner";
-import PaymentStage from "./PaymentStage";
+import NetworkStage from "./NetworkStage";
 
 const ACTION = { ALLOW: "Allow", ALLOW_WITH_MONITORING: "Allow and watch", STEP_UP_VERIFICATION: "Ask for a check", BLOCK: "Block and review" };
 const LEVEL = { LOW: "Low risk", MEDIUM: "Medium risk", HIGH: "High risk", CRITICAL: "Critical risk" };
-const TRAVEL_MS = 1900;                  // time the payment needs to reach the rosette
+const TRAVEL_MS = 1900;                  // time the payment needs to reach the seal
+const LEDGER_MS = 1100;                  // ordinary payments join the list no faster than this
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function Score({ value }) {
@@ -33,6 +35,8 @@ export default function LivePage({ theme, onEvaluated }) {
   const [focus, setFocus] = useState(null);
   const [busy, setBusy] = useState(false);
   const [ledger, setLedger] = useState([]);
+  const clockRef = useRef(null);
+  const lastRow = useRef(0);
 
   useEffect(() => {
     Promise.all([api.getLivePayments(), api.getThreatScenarios()])
@@ -42,18 +46,26 @@ export default function LivePage({ theme, onEvaluated }) {
 
   const addToLedger = useCallback((p) => setLedger((rows) => [{ ...p, row: `${p.id}-${Date.now()}` }, ...rows].slice(0, 7)), []);
 
+  const onPass = useCallback((p) => {
+    if (p.action === "ALLOW" && Date.now() - lastRow.current < LEDGER_MS) return;
+    lastRow.current = Date.now();
+    addToLedger(p);
+  }, [addToLedger]);
+  // Written straight to the page: it changes several times a second and nothing else depends on it
+  const onTick = useCallback((p) => { if (clockRef.current) clockRef.current.textContent = String(p.time).slice(11, 16); }, []);
+
+  function backToDay() { setFocus(null); setResult(null); setActive(null); }
+
   async function launch(s) {
     setBusy(true); setError(null); setActive(s); setResult(null);
     const t = s.request.transaction;
-    const started = { key: `${s.id}-${Date.now()}`, id: t.transaction_id, amount: t.amount, category: s.title, time: t.timestamp };
+    const started = { key: `${s.id}-${Date.now()}`, scenario: s.id, id: t.transaction_id, amount: t.amount, category: s.title, time: t.timestamp };
     try {
-      const r = await api.evaluateTransaction({ ...s.request, source: "demo" });
-      const scored = { ...started, action: r.action, score: null };
-      setFocus(scored);
-      await wait(prefersStill() ? 0 : TRAVEL_MS);
-      // A named attack lifts the picture even when the model alone is calm, so the rosette matches the action
+      setFocus({ ...started, score: null });
+      const [r] = await Promise.all([api.evaluateTransaction({ ...s.request, source: "demo" }), wait(prefersStill() ? 0 : TRAVEL_MS)]);
+      // A named attack lifts the picture even when the model alone is calm, so the seal matches the action
       const lifted = r.threats.length ? Math.max(r.risk_score, r.action === "BLOCK" ? 90 : 60) : r.risk_score;
-      setFocus({ ...scored, score: lifted });
+      setFocus({ ...started, action: r.action, score: lifted });
       setResult(r);
       addToLedger({ ...started, score: r.risk_score, level: r.risk_category, action: r.action });
       onEvaluated?.();
@@ -70,17 +82,19 @@ export default function LivePage({ theme, onEvaluated }) {
   return (
     <div className="live">
       <div className="live-stage">
-        <PaymentStage payments={payments} focus={focus} theme={theme} onPass={addToLedger} />
-        <div className="live-label in"><strong>Payments in</strong>{day?.date ? `Sample from ${day.date}` : "Waiting for the first daily run"}</div>
-        <div className="live-label out"><strong>Allowed</strong>They carry on</div>
-        <div className="live-label held"><strong>Held for a check</strong></div>
+        <NetworkStage payments={payments} focus={focus} theme={theme} onPass={onPass} onTick={onTick} />
+        <div className="live-label in"><strong>{day?.date ? <>{dayName(day.date)} <span ref={clockRef}>00:00</span></> : "Waiting for the first daily run"}</strong>
+          {payments.length > 0 && `${count(payments.length)} of the day's ${count(day.total_payments)} payments`}</div>
+        <div className="live-label stopped">Stopped</div>
+        <div className="live-label held">Asked for a check</div>
+        {result && <button type="button" className="live-back" onClick={backToDay}>Back to the whole day</button>}
         <div className="live-score">
           {result ? (
             <>
               <div className="live-number"><Score value={result.risk_score} /></div>
               <div className="live-level" style={{ color: `var(${LEVEL_VAR[result.risk_category]})` }}>{LEVEL[result.risk_category]}</div>
             </>
-          ) : <div className="live-level">{busy ? "Checking" : "Ready"}</div>}
+          ) : <div className="live-level">{busy ? "Checking" : "Every payment is checked here"}</div>}
         </div>
       </div>
 
@@ -97,8 +111,8 @@ export default function LivePage({ theme, onEvaluated }) {
         <section aria-live="polite">
           {error && <ErrorBanner message="Live view problem." detail={error} />}
             <motion.div key={`${active?.id || "start"}-${result ? "done" : "wait"}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-              <h1>{!active ? "Launch an attack and watch it get caught" : !result ? active.title : `${active.title}: ${ACTION[result.action].toLowerCase()}`}</h1>
-              <p className="live-story">{active ? active.story : "Pick a payment above. It is scored by the model that is serving now, checked against the attack rules, and either passes or drops out."}</p>
+              <h1>{!active ? "Send an attack into the day" : !result ? active.title : `${active.title}: ${ACTION[result.action].toLowerCase()}`}</h1>
+              <p className="live-story">{active ? active.story : "Each dot is a customer and each moving light is a payment. Press a key above to send one of your own. The model and the attack rules check it, and it either carries on or lands on the wire."}</p>
               {result && (
                 <>
                   <dl className="facts">

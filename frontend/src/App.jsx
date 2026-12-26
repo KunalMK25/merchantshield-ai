@@ -20,7 +20,7 @@ import AlertsPage from "./components/AlertsPage";
 import { useTheme } from "./hooks/useTheme";
 import { setCurrency } from "./utils/currency";
 import "@fontsource/libre-caslon-display";
-import "@fontsource-variable/archivo";
+import "@fontsource-variable/archivo/wdth.css";
 import "./styles/App.css";
 import "./styles/shell.css";
 

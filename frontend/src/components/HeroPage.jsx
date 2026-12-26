@@ -34,7 +34,7 @@ export default function HeroPage({ theme }) {
 
   return (
     <>
-      <header className="hero-head">
+      <header className="hero-head board">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
           <div>Today&apos;s hero model{c?.today && `, ${day(c.today.date)}`}</div>
           <h1 className="hero-name">{modelName(rec.model_name)}</h1>

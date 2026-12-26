@@ -3,16 +3,16 @@
 
 export const LEVEL_VAR = { LOW: "--risk-low", MEDIUM: "--risk-medium", HIGH: "--risk-high", CRITICAL: "--risk-critical" };
 
-export const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const cssColor = (name, el) => getComputedStyle(el).getPropertyValue(name).trim();
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-export function readInks() {
-  return { low: rgb(cssColor("--risk-low")), mid: rgb(cssColor("--accent")), high: rgb(cssColor("--risk-critical")),
-           line: cssColor("--border"), dash: cssColor("--border-strong") };
+// Colours come from the element, so a seal on a blue panel can carry its own inks
+export function readInks(el) {
+  return { low: rgb(cssColor("--risk-low", el)), mid: rgb(cssColor("--accent", el)), high: rgb(cssColor("--risk-critical", el)) };
 }
 
-export function ink(inks, risk, alpha = 1) {
+function ink(inks, risk, alpha = 1) {
   const [a, b, t] = risk < 0.5 ? [inks.low, inks.mid, risk * 2] : [inks.mid, inks.high, risk * 2 - 1];
   return `rgba(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")},${alpha})`;
 }

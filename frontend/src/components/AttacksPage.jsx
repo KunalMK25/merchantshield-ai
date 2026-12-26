@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { api } from "../api/client";
 import { useLoad } from "../hooks/useLoad";
 import { attackName, count, day, modelName } from "../utils/names";
+import AttackSketches from "./AttackSketch";
 import ErrorBanner from "./ErrorBanner";
 
 const load = async () => {
@@ -29,6 +30,7 @@ export default function AttacksPage() {
         <h1 className="page-title">Attacks on the payment itself</h1>
         <p className="page-sub">Copied payments, fake requests, changes on the way, popups and session takeovers. All attacks here are simulated, so these figures show how well simulated attacks are caught.</p>
       </header>
+      <AttackSketches />
 
       {!t && !s && <p>No results yet. They appear after the first daily run.</p>}
 

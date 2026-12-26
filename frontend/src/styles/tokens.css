@@ -1,37 +1,37 @@
 /* MerchantShield design tokens.
-   Two inks on slate, as on a printed banknote: ice blue for calm, saffron for attention. They are opposites,
-   so risk can move from blue to orange-red without green and stays readable with red-green colour blindness.
+   A blue map read through a railway signal panel: blue ground, white lines, square lamps, grey steel keys.
+   White is a payment, amber asks for a check, orange-red is stopped. No green, so it stays readable with
+   red-green colour blindness.
 
-   Dark "security operations console" is the default; light is opt-in via
-   <html data-theme="light">. Components only ever read these variables. */
+   Dark is the default; light is opt-in via <html data-theme="light">. Components only ever read these variables. */
 
 :root {
   /* ── Surfaces (dark default) ─────────────────────────────────── */
-  --bg:              #141c26;
+  --bg:              #0a2440;
   --bg-gradient:     none;
-  --surface:         #1b2532;
-  --surface-raised:  #22303f;
-  --surface-sunken:  #182230;
-  --surface-inset:   #16202b;
-  --border:          #2d3c4d;
-  --border-strong:   #43566b;
-  --border-subtle:   #263444;
+  --surface:         #10345a;
+  --surface-raised:  #17426e;
+  --surface-sunken:  #0e2d4f;
+  --surface-inset:   #0d2947;
+  --border:          #22507d;
+  --border-strong:   #4478a8;
+  --border-subtle:   #1a446c;
 
   /* ── Text ────────────────────────────────────────────────────── */
-  --text-primary:   #eef0ec;
-  --text-secondary: #b4c0ca;
-  --text-tertiary:  #8d9cab;
-  --text-inverse:   #17202a;
+  --text-primary:   #f3f6fa;
+  --text-secondary: #bfd0e6;
+  --text-tertiary:  #94add0;
+  --text-inverse:   #0a2440;
 
   /* ── Brand accent ────────────────────────────────────────────── */
-  --accent:           #f2b441;
-  --accent-soft:      rgba(242,180,65,0.18);
-  --accent-strong:    #ffcb6b;
-  --accent-muted:     rgba(242,180,65,0.09);
-  --accent-2:         #8fc8ea;
+  --accent:           #ffc53d;
+  --accent-soft:      rgba(255,197,61,0.18);
+  --accent-strong:    #ffd772;
+  --accent-muted:     rgba(255,197,61,0.09);
+  --accent-2:         #7db8f5;
 
   /* ── Risk severity (always paired with icon + text, never colour alone) ─ */
-  --risk-low:            #8fc8ea;
+  --risk-low:            #a9d3ff;
   --risk-low-bg:         rgba(143,200,234,0.08);
   --risk-low-border:     rgba(143,200,234,0.30);
   --risk-low-muted:      rgba(143,200,234,0.16);
@@ -46,7 +46,7 @@
   --risk-high-border:    rgba(255,149,82,0.32);
   --risk-high-muted:     rgba(255,149,82,0.17);
 
-  --risk-critical:       #ff6a4d;
+  --risk-critical:       #ff7a52;
   --risk-critical-bg:    rgba(255,106,77,0.09);
   --risk-critical-border:rgba(255,106,77,0.34);
   --risk-critical-muted: rgba(255,106,77,0.18);
@@ -57,11 +57,11 @@
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* ── Shape ───────────────────────────────────────────────────── */
-  --radius-xs:  2px;
-  --radius-sm:  3px;
-  --radius-md:  4px;
-  --radius-lg:  4px;
-  --radius-xl:  4px;
+  --radius-xs:  0;
+  --radius-sm:  0;
+  --radius-md:  0;
+  --radius-lg:  0;
+  --radius-xl:  0;
 
   /* ── Elevation ───────────────────────────────────────────────── */
   --shadow-xs:  0 1px 2px rgba(0, 0, 0, 0.35);
@@ -92,28 +92,28 @@
 }
 
 :root[data-theme="light"] {
-  --bg:              #e6ebef;
+  --bg:              #dfe3e6;
   --bg-gradient:     none;
-  --surface:         #f6f8f9;
+  --surface:         #f4f6f7;
   --surface-raised:  #ffffff;
-  --surface-sunken:  #eef2f4;
-  --surface-inset:   #e9eef1;
-  --border:          #cbd4db;
-  --border-strong:   #a9b6c1;
-  --border-subtle:   #d9e0e5;
+  --surface-sunken:  #e9edef;
+  --surface-inset:   #e4e8eb;
+  --border:          #c2c9ce;
+  --border-strong:   #949ea6;
+  --border-subtle:   #d2d8dc;
 
-  --text-primary:   #17202a;
-  --text-secondary: #435260;
-  --text-tertiary:  #5d6c7a;
+  --text-primary:   #10233f;
+  --text-secondary: #3c4d63;
+  --text-tertiary:  #566579;
   --text-inverse:   #ffffff;
 
   --accent:           #8a5a00;
   --accent-soft:      #f3e3c1;
   --accent-strong:    #6c4600;
   --accent-muted:     #f6ecd8;
-  --accent-2:         #1c6791;
+  --accent-2:         #0b56b0;
 
-  --risk-low:            #1c6791;
+  --risk-low:            #0b56b0;
   --risk-low-bg:         #e6f1f7;
   --risk-low-border:     #a9cde1;
   --risk-low-muted:      #d3e6f1;
