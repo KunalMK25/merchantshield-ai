@@ -1,7 +1,9 @@
 // Geometry of the live board: customer clusters on the left, the seal in the middle, places on the right,
-// joined by tracks with angled switches, as on a railway signal panel.
+// joined by tracks with angled switches, as on a railway signal panel. Under it runs the day: every payment is a dot, placed by its time and risk score.
 
-const METHODS = [["card", "Card"], ["upi", "UPI"], ["netbanking", "Net banking"], ["wallet", "Wallet"]];
+import { METHOD } from "./verdict";
+
+const METHODS = Object.entries(METHOD);
 const PLACES = [
   ["People", ["person"]],
   ["Online shops", ["shopping_net", "misc_net"]],
@@ -12,7 +14,6 @@ const PLACES = [
   ["Shops and outings", ["shopping_pos", "misc_pos", "entertainment"]],
 ];
 const GOLDEN = 2.39996;
-export const HOME = 1;          // the cluster that payments sent by the viewer leave from
 
 const methodIndex = (p) => Math.max(0, METHODS.findIndex(([id]) => id === p.method));
 export const placeIndex = (p) => {
@@ -28,16 +29,17 @@ function track([x0, y0], [x1, y1], turn, rising) {
 
 export function buildBoard(w, h, payments) {
   const narrow = w < 760;
-  const cx = w / 2, cy = h * (narrow ? 0.4 : 0.44), radius = Math.min(h * 0.33, w * (narrow ? 0.2 : 0.15));
-  const top = narrow ? 84 : 78, floor = h - (narrow ? 150 : 132), wire = h - (narrow ? 62 : 58);
+  const cx = w / 2, cy = h * 0.54, radius = Math.min(h * 0.38, w * (narrow ? 0.2 : 0.15));
+  const top = narrow ? 96 : 78, floor = h - (narrow ? 44 : 52);
   const spread = (i, n) => top + ((floor - top) * i) / (n - 1);
   const lane = (i, n) => cy + (i - (n - 1) / 2) * Math.min(15, (radius * 1.1) / n);
 
   const members = METHODS.map(() => new Map());
   payments.forEach((p) => { const m = members[methodIndex(p)]; if (!m.has(p.customer)) m.set(p.customer, m.size); });
+  const crowd = Math.max(...members.map((m) => m.size), 1);
   const hubs = METHODS.map(([, label], i) => {
     const x = w * (narrow ? 0.11 : [0.08, 0.17, 0.08, 0.17][i]), y = spread(i, METHODS.length) + (narrow ? 0 : 26 * (1 - i / (METHODS.length - 1)));
-    const step = narrow ? 2.7 : Math.min(5.2, h / 118);
+    const step = Math.min(narrow ? 2.7 : 5.2, (Math.min(h * 0.125, w * 0.1) - 9) / Math.sqrt(crowd));
     const dots = [...members[i].values()].map((k) => {
       const r = 9 + step * Math.sqrt(k + 1);
       return [x + Math.cos(k * GOLDEN) * r, y + Math.sin(k * GOLDEN) * r];
@@ -48,7 +50,7 @@ export function buildBoard(w, h, payments) {
   const into = hubs.map((hub, i) => track([hub.x, hub.y], [gate, lane(i, hubs.length)], gate - (narrow ? 4 : 34), false));
   const places = PLACES.map(([label], i) => ({ label, x: tag, y: spread(i, PLACES.length) }));
   const out = places.map((p, i) => track([exit, lane(i, places.length)], [tag, p.y], exit + (narrow ? 4 : 34), true));
-  return { h, narrow, cx, cy, radius, hubs, places, into, out, wire, gate };
+  return { narrow, cx, cy, radius, hubs, places, into, out };
 }
 
 export const startOf = (board, p) => {
@@ -79,25 +81,16 @@ export function slice(points, from, to) {
   return out;
 }
 
-// How each attack looks on the board: extra nodes, and coloured stretches of line drawn between two moments
-// (in seconds). Everything ends at the seal by 1.8 s, when the score arrives.
-export function attackPlan(board, id) {
-  const { hubs, into, gate, cy, radius, narrow, h } = board;
-  const hub = hubs[HOME], path = into[HOME], end = path[path.length - 1];
-  const above = [gate - (narrow ? 10 : 70), narrow ? 96 : 44], below = [gate - (narrow ? 0 : 60), Math.min(h - 150, cy + radius + (narrow ? 34 : 62))];
-  const half = slice(path, 0, lengthOf(path) * 0.45), split = half[half.length - 1];
-  const detour = (node) => [{ points: half, from: 0.1, to: 0.7 }, { points: [split, [split[0] + Math.abs(node[1] - split[1]) * 0.35, node[1]], node], from: 0.7, to: 1.2, bad: true },
-    { points: [node, [node[0] + 26, node[1]], end], from: 1.2, to: 1.75, bad: true }];
-  switch (id) {
-    case "changed_midway": return { nodes: [{ at: above, label: "A stranger", from: 0.7 }], lines: detour(above) };
-    case "unsafe_redirect": return { nodes: [{ at: below, label: "Look-alike page", from: 0.7 }], lines: detour(below) };
-    case "copied_payment": return { nodes: [], lines: [{ points: path, from: 0, to: 0.8 }, { points: path, from: 0.95, to: 1.75, bad: true, copy: true }] };
-    case "fake_request": return { nodes: [{ at: below, label: "A stranger asks", from: 0 }],
-      lines: [{ points: [below, [hub.x + 60, below[1]], [hub.x, hub.y]], from: 0.1, to: 0.9, bad: true, dashed: true }, { points: path, from: 0.95, to: 1.75, bad: true }] };
-    case "device_switch": {
-      const device = [hub.x + (narrow ? 30 : 120), hub.y + hub.reach + (narrow ? 26 : 34)];
-      return { nodes: [{ at: device, label: "Unknown device", from: 0, device: true }], lines: [{ points: [device, [hub.x + 8, device[1]], [hub.x, hub.y]], from: 0.15, to: 0.8, bad: true }, { points: path, from: 0.85, to: 1.75, bad: true }] };
-    }
-    default: return { nodes: [], lines: [{ points: path, from: 0.1, to: 1.6 }] };
-  }
+const DAY = 86_400;
+const seconds = (time) => { const [h, m, s] = String(time).slice(11, 19).split(":").map(Number); return h * 3600 + m * 60 + s; };
+
+// One dot per payment between `top` and `base`. Low scores crowd together, so they are spread a little.
+export function buildDay(w, top, base, payments) {
+  const left = w < 760 ? 14 : 32, right = w - left;
+  return {
+    left, right, top, base,
+    at: (hour) => left + ((right - left) * hour) / 24,
+    dots: payments.map((p, i) => [left + ((right - left) * seconds(p.time)) / DAY,
+      base - 6 - (base - top - 14) * (p.score / 100) ** 0.7 - (p.score < 12 ? ((i * 7919) % 17) : 0)]),
+  };
 }

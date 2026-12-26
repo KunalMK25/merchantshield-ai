@@ -3,7 +3,8 @@ Threshold choice and winner selection for the model contest.
 
 The rule is the project's existing one (see ml/models/lgbm_v1_metadata.json):
 choose the threshold that minimises total expected cost on the VALIDATION set,
-subject to a recall floor. Nothing in this module ever receives test data.
+subject to a recall floor. The blended workspace uses the "f1" objective instead: the best
+balance of precision and recall, with the same recall floor. Nothing in this module ever receives test data.
 """
 
 import numpy as np
@@ -39,26 +40,34 @@ def evaluate_at(y_true, y_prob, amounts, cost: CostAssumptions, threshold: float
     }
 
 
-def pick_threshold(y_true, y_prob, amounts, cost: CostAssumptions, min_recall: float = 0.8):
+def rank(metrics: dict) -> float:
+    """Sort key for validation metrics: lower is better, whichever objective picked them."""
+    return -metrics["f1"] if metrics.get("objective") == "f1" else metrics["cost"]
+
+
+def pick_threshold(y_true, y_prob, amounts, cost: CostAssumptions, min_recall: float = 0.8,
+                   objective: str = "cost"):
     """
-    Lowest-cost threshold on `THRESHOLD_GRID` whose recall meets `min_recall`.
-    If no threshold reaches the floor, fall back to the overall cheapest one and
+    Best threshold (lowest cost, or highest F1) on `THRESHOLD_GRID` whose recall meets `min_recall`.
+    If no threshold reaches the floor, fall back to the overall best one and
     flag it with recall_constraint_met=False so callers can refuse to promote it.
     """
     rows = [evaluate_at(y_true, y_prob, amounts, cost, t) for t in THRESHOLD_GRID]
     feasible = [r for r in rows if r["recall"] >= min_recall]
     pool, met = (feasible, True) if feasible else (rows, False)
-    best = min(pool, key=lambda r: r["cost"])  # first minimum wins ties
+    for r in rows:
+        r["objective"] = objective
+    best = min(pool, key=rank)  # first minimum wins ties
     best["recall_constraint_met"] = met
     return best["threshold"], best
 
 
 def select_winner(entries):
     """
-    Cheapest validation cost among entries that met the recall floor.
+    Best on validation among entries that met the recall floor.
     Ties are broken by name so the result is deterministic. None if nobody qualifies.
     """
     qualified = [e for e in entries if e["val"].get("recall_constraint_met")]
     if not qualified:
         return None
-    return min(qualified, key=lambda e: (e["val"]["cost"], e["name"]))
+    return min(qualified, key=lambda e: (rank(e["val"]), e["name"]))

@@ -13,7 +13,7 @@
 export const ACTION_TIERS = {
   ALLOW: { tier: "tier-approve", icon: "✓", label: "Allow" },
   ALLOW_WITH_MONITORING: {
-    tier: "tier-approve",
+    tier: "tier-review",
     icon: "✓",
     label: "Allow — Monitored",
     clarification: "Flagged for review; no automated monitoring is performed by this system.",
@@ -25,13 +25,6 @@ export const ACTION_TIERS = {
 export function tierFor(action) {
   return ACTION_TIERS[action] || { tier: "tier-review", icon: "?", label: action };
 }
-
-export const RISK_CATEGORY_META = {
-  LOW: { icon: "●", description: "Minimal indicators of fraud risk." },
-  MEDIUM: { icon: "●", description: "Some elevated risk indicators present." },
-  HIGH: { icon: "▲", description: "Multiple strong risk indicators present." },
-  CRITICAL: { icon: "■", description: "Very high confidence of fraudulent activity." },
-};
 
 // Human-friendly axis captions for SHAP contribution bars. These are display
 // labels ONLY -- the actual explanatory sentence for each factor always comes

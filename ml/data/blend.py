@@ -326,7 +326,7 @@ def prepare_workspace(ws: Workspace, end=None, days: int = 60, n_customers: int 
     raw.to_csv(ws.raw_path, index=False)
     (ws.data_dir / "state.json").write_text(json.dumps(state))
     config = {"dataset": "blend", "generator": "blend", "currency": "INR", "rows": len(raw), "day0": day0, "seed": seed,
-              "n_customers": n_customers, "fp_cost": 50.0, "fn_cost_fraction": 0.5,
+              "n_customers": n_customers, "objective": "f1", "auto_serve": True, "fp_cost": 50.0, "fn_cost_fraction": 0.5,
               "sources": {k: v["payments"] for k, v in profile["sources"].items()}}
     ws.config_path.write_text(json.dumps(config, indent=2))
     return config

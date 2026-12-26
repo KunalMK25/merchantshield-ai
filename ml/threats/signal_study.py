@@ -19,7 +19,7 @@ from ml.data.blend import ATTACKS
 from ml.data.daily_batch import DailyStore
 from ml.datasets.workspace import Workspace
 from ml.evaluation.cost_model import CostAssumptions
-from ml.features.build_features import ALL_FEATURE_COLUMNS, FEATURE_COLUMNS, build_features
+from ml.features.build_features import FEATURE_COLUMNS, WITH_THREATS, build_features
 from ml.retrain.daily_report import score, threat_results
 from ml.retrain.job import rolling_split
 
@@ -31,7 +31,7 @@ def study(raw, cost, names=None, val_days=10, test_days=10, seed=42) -> dict:
     attack = test["attack_type"].isin(ATTACKS).to_numpy()
     out = {"test_payments": len(test), "test_attacks": int(attack.sum()), "test_fraud": int(test["is_fraud"].sum()), "models": []}
     versions = {}
-    for label, columns in (("without", FEATURE_COLUMNS), ("with", ALL_FEATURE_COLUMNS)):
+    for label, columns in (("without", FEATURE_COLUMNS), ("with", WITH_THREATS)):
         for e in run_contest(train, val, test, names=names, cost=cost, seed=seed, columns=columns):
             caught = score(e["model"], test) >= e["val"]["threshold"]
             versions.setdefault(e["name"], {})[label] = {**{k: e["test"][k] for k in KEEP},

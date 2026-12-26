@@ -4,54 +4,49 @@ import { api, ApiError } from "./api/client";
 import TransactionForm from "./components/TransactionForm";
 import RiskResultCard from "./components/RiskResultCard";
 import ExplanationPanel from "./components/ExplanationPanel";
-import AuditLogTable from "./components/AuditLogTable";
-import ModelInfoPanel from "./components/ModelInfoPanel";
 import ErrorBanner from "./components/ErrorBanner";
 import TopBar from "./components/TopBar";
-import { RECORDS } from "./utils/names";
+import { modelName, percent } from "./utils/names";
+import InfoPage from "./components/InfoPage";
 import LivePage from "./components/LivePage";
 import HeroPage from "./components/HeroPage";
-import AttacksPage from "./components/AttacksPage";
 import StatCard from "./components/StatCard";
-import RegistryPage from "./components/RegistryPage";
-import RetrainPage from "./components/RetrainPage";
-import DriftPage from "./components/DriftPage";
-import AlertsPage from "./components/AlertsPage";
 import { useTheme } from "./hooks/useTheme";
 import { setCurrency } from "./utils/currency";
-import "@fontsource/libre-caslon-display";
 import "@fontsource-variable/archivo/wdth.css";
 import "./styles/App.css";
 import "./styles/shell.css";
 
-const VIEWS = ["live", "hero", "attacks", "evaluate", "monitor", "registry", "retrain", "drift", "alerts"];
+const SECTIONS = ["attacks", "drift", "alerts", "records"];
 
-// Each page has its own URL (#/alerts), so refresh, back and shared links land on the same page.
-function viewFromHash() {
-  const id = window.location.hash.replace(/^#\/?/, "").split("?")[0];
-  return VIEWS.includes(id) ? id : "live";
+// Each page has its own URL, so refresh, back and shared links land on the same place:
+// #/live, #/live/<payment>, #/evaluate, #/hero, #/info/<section>
+function placeFromHash() {
+  const [view, rest] = window.location.hash.replace(/^#\/?/, "").split("/");
+  if (view === "info") return { view, section: SECTIONS.includes(rest) ? rest : "attacks" };
+  if (SECTIONS.includes(view)) return { view: "info", section: view };        // links from before the pages were joined
+  if (view === "evaluate" || view === "hero") return { view };
+  return { view: "live", payment: view === "live" && rest ? decodeURIComponent(rest) : null };
 }
 
 export default function App() {
   const { theme, toggle } = useTheme();
-  const [view, setView] = useState(viewFromHash);
+  const [place, setPlace] = useState(placeFromHash);
+  const { view } = place;
 
   useEffect(() => {
-    const onHash = () => setView(viewFromHash());
+    const onHash = () => setPlace(placeFromHash());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const navigate = useCallback((id) => {
-    if (window.location.hash !== `#/${id}`) window.location.hash = `/${id}`;
-    setView(id);
-  }, []);
+  const navigate = useCallback((path) => { window.location.hash = `/${path}`; }, []);
+  const openPayment = useCallback((id) => navigate(id ? `live/${encodeURIComponent(id)}` : "live"), [navigate]);
+  const openSection = useCallback((id) => navigate(`info/${id}`), [navigate]);
   const [health, setHealth] = useState(null);
   const [healthError, setHealthError] = useState(null);
 
   const [modelInfo, setModelInfo] = useState(null);
-  const [modelInfoError, setModelInfoError] = useState(null);
-  const [modelInfoLoading, setModelInfoLoading] = useState(true);
 
   const [result, setResult] = useState(null);
   const [explanation, setExplanation] = useState(null);
@@ -60,10 +55,6 @@ export default function App() {
   const [evaluateError, setEvaluateError] = useState(null);
 
   const [alertCount, setAlertCount] = useState(0);
-
-  const [auditEntries, setAuditEntries] = useState(null);
-  const [auditLoading, setAuditLoading] = useState(true);
-  const [auditError, setAuditError] = useState(null);
 
   const loadHealth = useCallback(async () => {
     try {
@@ -78,30 +69,7 @@ export default function App() {
   }, []);
 
   const loadModelInfo = useCallback(async () => {
-    setModelInfoLoading(true);
-    try {
-      const data = await api.getModelInfo();
-      setModelInfo(data);
-      setModelInfoError(null);
-    } catch (err) {
-      setModelInfo(null);
-      setModelInfoError(err instanceof ApiError ? err.message : "Unknown error");
-    } finally {
-      setModelInfoLoading(false);
-    }
-  }, []);
-
-  const loadAuditLog = useCallback(async () => {
-    setAuditLoading(true);
-    try {
-      const data = await api.getAuditLog(20);
-      setAuditEntries(data);
-      setAuditError(null);
-    } catch (err) {
-      setAuditError(err instanceof ApiError ? err.message : "Unknown error");
-    } finally {
-      setAuditLoading(false);
-    }
+    try { setModelInfo(await api.getModelInfo()); } catch { setModelInfo(null); }
   }, []);
 
   const loadAlertCount = useCallback(async () => {
@@ -121,9 +89,8 @@ export default function App() {
 
   useEffect(() => {
     loadHealth();
-    loadModelInfo();
-    loadAuditLog();
-  }, [loadHealth, loadModelInfo, loadAuditLog]);
+    loadModelInfo();      // again on every page, since the hero can change overnight
+  }, [loadHealth, loadModelInfo, view]);
 
   async function handleEvaluate(payload) {
     setEvaluateLoading(true);
@@ -146,7 +113,6 @@ export default function App() {
         reasons: evaluateResult.reasons,
         contributions: explainResult.contributions,
       });
-      loadAuditLog();
     } catch (err) {
       setEvaluateError(
         err instanceof ApiError
@@ -159,12 +125,8 @@ export default function App() {
   }
 
   const isOk = health?.status === "ok" && health?.model_loaded;
-  const modelVersion = health?.model_version || modelInfo?.model_version || "—";
-  // Registry champions are labelled "algorithm@run_id"; show the algorithm big and the run small.
-  const [modelName, modelRun] = String(modelVersion).split("@");
-  const threshold = modelInfo?.decision_threshold ?? "—";
+  const [hero] = String(modelInfo?.model_version || health?.model_version || "").split("@");
   const m = modelInfo?.test_metrics_at_frozen_threshold;
-  const pct = (v) => (typeof v === "number" ? `${(v * 100).toFixed(1)}%` : "—");
 
   const status = healthError
     ? { tone: "degraded", label: "API unreachable" }
@@ -173,38 +135,35 @@ export default function App() {
       : { tone: "degraded", label: "Model degraded" };
 
   const modelStats = (
-    <div className="stat-row">
-      <StatCard label="Model" value={modelName} hint={modelRun ? `Run ${modelRun}` : "Active classifier"} />
-      <StatCard label="Threshold" value={threshold} hint="Cost-optimised cut-off" />
-      <StatCard label="Precision" value={pct(m?.precision)} hint="Held-out test set" />
-      <StatCard label="Recall" value={pct(m?.recall)} hint="Fraud caught" tone="good" />
-    </div>
+    <section aria-label="Today's hero model">
+      <div className="stat-row">
+        <StatCard label="Today's hero scores this" value={modelName(hero)} hint={<a href="#/hero">See why it was picked</a>} />
+        <StatCard label="Precision" value={percent(m?.precision)} hint="Alerts that were really fraud" />
+        <StatCard label="Recall" value={percent(m?.recall)} hint="Fraud that was caught" />
+        <StatCard label="F1 score" value={percent(m?.f1)} hint="Precision and recall together" />
+        <StatCard label="Alert line" value={percent(modelInfo?.decision_threshold)} hint="Scores above this raise an alert" />
+      </div>
+      <p className="stat-note">Measured on ten days of simulated payments the model did not learn from.</p>
+    </section>
   );
 
-  useEffect(() => { window.scrollTo(0, 0); }, [view]);
+  useEffect(() => { window.scrollTo(0, 0); }, [view, place.section]);
 
   return (
     <MotionConfig reducedMotion="user">
     <div className="app-shell">
       <TopBar view={view} onNavigate={navigate} theme={theme} onToggleTheme={toggle} status={status} alertCount={alertCount} />
 
-      {view === "live" ? <main><LivePage theme={theme} onEvaluated={loadAuditLog} /></main> : (
+      {view === "live" ? <main><LivePage openId={place.payment} onOpen={openPayment} /></main> : (
       <motion.main key={view} className="main-col" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-        {RECORDS.some(([id]) => id === view) && (
-          <div className="subnav" role="group" aria-label="Records">
-            {RECORDS.map(([id, label]) => (
-              <button key={id} type="button" className={`btn btn-ghost${view === id ? " active" : ""}`} aria-pressed={view === id} onClick={() => navigate(id)}>{label}</button>
-            ))}
-          </div>
-        )}
         {view === "hero" && <HeroPage theme={theme} />}
-        {view === "attacks" && <AttacksPage />}
+        {view === "info" && <InfoPage section={place.section} onSection={openSection} alertCount={alertCount} onAlertsChanged={loadAlertCount} />}
         {view === "evaluate" && (
           <>
             <header className="page-head">
-              <h1 className="page-title">Evaluate a transaction</h1>
+              <h1 className="page-title">Score a payment</h1>
               <p className="page-sub">
-                Score a payment, see which signals drove the risk, and record the recommended action.
+                Try a payment of your own. Whichever model is today&apos;s hero scores it.
               </p>
             </header>
             {modelStats}
@@ -228,34 +187,6 @@ export default function App() {
           </>
         )}
 
-        {view === "monitor" && (
-          <>
-            <header className="page-head">
-              <h1 className="page-title">Model &amp; audit trail</h1>
-              <p className="page-sub">
-                What the model was trained on, how it performed, and every decision it has made.
-              </p>
-            </header>
-            {modelStats}
-            <div className="stack">
-              <ModelInfoPanel
-                modelInfo={modelInfo}
-                isLoading={modelInfoLoading}
-                error={modelInfoError}
-              />
-              <AuditLogTable
-                entries={auditEntries}
-                isLoading={auditLoading}
-                error={auditError}
-                onRefresh={loadAuditLog}
-              />
-            </div>
-          </>
-        )}
-        {view === "registry" && <RegistryPage />}
-        {view === "retrain" && <RetrainPage />}
-        {view === "drift" && <DriftPage />}
-        {view === "alerts" && <AlertsPage onChanged={loadAlertCount} />}
       </motion.main>
       )}
       <p className="foot-note">Final-year project on simulated payments. It recommends; people decide. Not connected to any bank or payment company.</p>

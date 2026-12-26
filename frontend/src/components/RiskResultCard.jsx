@@ -1,8 +1,11 @@
-import { tierFor, RISK_CATEGORY_META, formatPercent, formatTimestamp, shortId } from "../utils/presentation";
+import { tierFor, formatPercent, formatTimestamp, shortId } from "../utils/presentation";
 
 const CIRCUMFERENCE = 2 * Math.PI * 40; // r=40
 
-function ScoreRing({ score, category }) {
+const RING = { "tier-approve": "LOW", "tier-review": "MEDIUM", "tier-block": "CRITICAL" };
+
+function ScoreRing({ score, category, tier }) {
+  const tone = RING[tier] || "LOW";     // coloured by the decision, so it always agrees with Live
   const filled = Math.min(Math.max(score || 0, 0), 100);
   const offset = CIRCUMFERENCE - (filled / 100) * CIRCUMFERENCE;
 
@@ -12,7 +15,7 @@ function ScoreRing({ score, category }) {
         <svg viewBox="0 0 96 96" width="96" height="96">
           <circle className="score-ring-bg" cx="48" cy="48" r="40" />
           <circle
-            className={`score-ring-fg ${category || "LOW"}`}
+            className={`score-ring-fg ${tone}`}
             cx="48" cy="48" r="40"
             strokeDasharray={CIRCUMFERENCE}
             strokeDashoffset={offset}
@@ -23,7 +26,7 @@ function ScoreRing({ score, category }) {
           <span className="score-ring-denom">/100</span>
         </div>
       </div>
-      <div className={`score-ring-category ${category || ""}`} aria-hidden="true">
+      <div className={`score-ring-category ${tone}`} aria-hidden="true">
         {category || "—"}
       </div>
     </div>
@@ -42,10 +45,10 @@ function SignalQualityBadge({ signalQuality }) {
   };
 
   const levelLabels = {
-    MINIMAL: "No History",
-    LIMITED: "Limited",
-    MODERATE: "Moderate",
-    ESTABLISHED: "Established",
+    MINIMAL: "No customer history",
+    LIMITED: "Limited customer history",
+    MODERATE: "Some customer history",
+    ESTABLISHED: "Good customer history",
   };
 
   return (
@@ -99,7 +102,6 @@ export default function RiskResultCard({ result, isLoading }) {
   }
 
   const tier   = tierFor(result.action);
-  const catMeta = RISK_CATEGORY_META[result.risk_category] || {};
   const isLimitedContext = result.signal_quality && (result.signal_quality.level === "MINIMAL" || result.signal_quality.level === "LIMITED");
 
   return (
@@ -138,7 +140,7 @@ export default function RiskResultCard({ result, isLoading }) {
         )}
 
         {/* Score ring */}
-        <ScoreRing score={result.risk_score} category={result.risk_category} />
+        <ScoreRing score={result.risk_score} category={result.risk_category} tier={tier.tier} />
 
         {/* Signal quality badge (V2) */}
         {result.signal_quality && (

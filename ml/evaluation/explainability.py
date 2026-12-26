@@ -18,6 +18,7 @@ import shap
 from sklearn.ensemble import RandomForestClassifier
 
 from ml.features.build_features import columns_for
+from ml.features.history_features import HISTORY_FEATURE_COLUMNS
 
 # ---------------------------------------------------------------------------
 # Human-readable templates, keyed by feature name.
@@ -97,6 +98,23 @@ _TEMPLATES = {
         f"Payment {'was completed on an unknown page' if v else 'stayed on known pages'}, which {_direction_word(s)} risk"),
     "session_device_changed": lambda v, s: (
         f"Device {'changed' if v else 'stayed the same'} during the payment, which {_direction_word(s)} risk"),
+    "velocity_24h": lambda v, s: f"{int(v)} earlier payments in the last 24 hours, which {_direction_word(s)} risk",
+    "velocity_72h": lambda v, s: f"{int(v)} earlier payments in the last 3 days, which {_direction_word(s)} risk",
+    "burst_ratio": lambda v, s: f"Payments in the last day are {v:.1f}x this customer's usual pace, which {_direction_word(s)} risk",
+    "new_device_72h": lambda v, s: f"{int(v)} new devices appeared in the last 3 days, which {_direction_word(s)} risk",
+    "new_region_72h": lambda v, s: f"{int(v)} new regions appeared in the last 3 days, which {_direction_word(s)} risk",
+    "failed_24h": lambda v, s: f"{int(v)} payments failed in the last 24 hours, which {_direction_word(s)} risk",
+    "tiny_24h": lambda v, s: f"{int(v)} unusually small payments in the last 24 hours, which {_direction_word(s)} risk",
+    "log_amount_z": lambda v, s: (
+        f"Amount is {'close to' if abs(v) < 1 else 'far above' if v > 2 else 'above' if v > 0 else 'far below' if v < -2 else 'below'} "
+        f"what this customer usually pays, which {_direction_word(s)} risk"),
+    "device_age_days": lambda v, s: (
+        f"Device was {'first seen today' if v < 1 else f'first seen {v:.0f} days ago'}, which {_direction_word(s)} risk"),
+    "device_share": lambda v, s: f"This device made {v:.0%} of the customer's payments, which {_direction_word(s)} risk",
+    "region_share": lambda v, s: f"{v:.0%} of the customer's payments came from this region, which {_direction_word(s)} risk",
+    "new_party": lambda v, s: (
+        f"{'First payment to this receiver' if v else 'The customer has paid this receiver before'}, which {_direction_word(s)} risk"),
+    "to_person": lambda v, s: f"Money goes to {'a person' if v else 'a shop'}, which {_direction_word(s)} risk",
 }
 
 
@@ -109,25 +127,8 @@ class RiskExplainer:
         # so its SHAP values live in probability space.
         self._probability_space = isinstance(model, RandomForestClassifier)
 
-    def explain(self, feature_row: pd.Series, top_k: int = 5) -> dict:
-        """
-        feature_row: a pandas Series indexed by feature name for ONE transaction.
-        Returns a dict with fraud_probability, shap contributions, and a grounded
-        list of human-readable reason strings for the top_k contributing features.
-        """
-        missing = [c for c in self.columns if c not in feature_row.index]
-        if missing:
-            raise ValueError(f"Cannot explain: missing required feature(s) {missing}")
-
-        x = feature_row[self.columns].astype(float)
-        if x.isna().any():
-            bad = x[x.isna()].index.tolist()
-            raise ValueError(f"Cannot explain: NaN/invalid value(s) for feature(s) {bad}")
-
-        X = pd.DataFrame([x.values], columns=self.columns)
-
-        raw_prob = float(self.model.predict_proba(X)[0, 1])
-
+    def shap_matrix(self, X: pd.DataFrame):
+        """(contributions with one row per payment and one column per feature, base value)."""
         # shap_values in margin (log-odds) space for the positive class, plus expected_value (base).
         #
         # OUTPUT FORMAT NOTE (SHAP 0.52 + LightGBM binary classifier):
@@ -150,7 +151,7 @@ class RiskExplainer:
 
         if isinstance(shap_out, list):
             # future SHAP: list of [neg_class, pos_class] arrays, each (n_samples, n_features)
-            sv = np.asarray(shap_out[1][0])  # positive class, first (only) sample row
+            sv = np.asarray(shap_out[1])  # positive class
             base_value = (
                 self.explainer.expected_value[1]
                 if isinstance(self.explainer.expected_value, (list, np.ndarray))
@@ -160,14 +161,37 @@ class RiskExplainer:
             arr = np.asarray(shap_out)
             base_value = self.explainer.expected_value
             if arr.ndim == 3:
-                # (n_samples, n_features, n_classes), e.g. random forest: positive class, first row
-                sv = arr[0, :, 1]
+                # (n_samples, n_features, n_classes), e.g. random forest: positive class
+                sv = arr[:, :, 1]
                 base_value = np.asarray(base_value).ravel()[1]
             else:
-                # current SHAP 0.52: plain ndarray (n_samples, n_features); index [0] = first row
-                sv = arr[0]
+                # current SHAP 0.52: plain ndarray (n_samples, n_features)
+                sv = arr
                 if isinstance(base_value, (list, np.ndarray)):
                     base_value = base_value[-1]
+        return sv, base_value
+
+    def explain(self, feature_row: pd.Series, top_k: int = 5) -> dict:
+        """
+        feature_row: a pandas Series indexed by feature name for ONE transaction.
+        Returns a dict with fraud_probability, shap contributions, and a grounded
+        list of human-readable reason strings for the top_k contributing features.
+        """
+        missing = [c for c in self.columns if c not in feature_row.index]
+        if missing:
+            raise ValueError(f"Cannot explain: missing required feature(s) {missing}")
+
+        x = feature_row[self.columns].astype(float)
+        if x.isna().any():
+            bad = x[x.isna()].index.tolist()
+            raise ValueError(f"Cannot explain: NaN/invalid value(s) for feature(s) {bad}")
+
+        X = pd.DataFrame([x.values], columns=self.columns)
+
+        raw_prob = float(self.model.predict_proba(X)[0, 1])
+
+        matrix, base_value = self.shap_matrix(X)
+        sv = matrix[0]
 
         # --- consistency check: base_value + sum(shap) should reconstruct the model's
         #     raw margin output (log-odds), which sigmoid-transforms to raw_prob.
@@ -211,6 +235,21 @@ def narrative_header(fraud_probability: float, decision_threshold: float) -> str
     return "Top contributing factors (transaction was NOT flagged):"
 
 
+# Features that depend on prior transaction history, left out of the reasons for a first payment
+COLD_START_EXCLUDE = frozenset({
+    "amount_vs_avg_ratio",      # requires historical average
+    "amount_zscore",             # requires historical distribution
+    "time_since_prev_txn_min",   # requires previous transaction
+    "prior_txn_count",           # is the history flag itself
+    "velocity_5min",             # requires prior transactions in time window
+    "velocity_30min",            # requires prior transactions in time window
+    "velocity_60min",            # requires prior transactions in time window
+    "failed_ratio_trailing10",   # requires prior transactions to calculate ratio
+    "new_device_flag",           # compares against prior devices (0 for first txn)
+    "new_geo_flag",              # compares against prior geos (0 for first txn)
+} | (set(HISTORY_FEATURE_COLUMNS) - {"to_person"}))
+
+
 def build_explanation_text(result: dict, decision_threshold: float, top_k: int = 5, is_cold_start: bool = False) -> dict:
     """
     Produces the final human-readable explanation, choosing reason set and framing
@@ -237,20 +276,6 @@ def build_explanation_text(result: dict, decision_threshold: float, top_k: int =
         True if prior_txn_count == 0. When True, history-dependent features are
         completely filtered from the reasons list.
     """
-    # Features that depend on prior transaction history and should be excluded for cold-start
-    cold_start_exclude = {
-        "amount_vs_avg_ratio",      # requires historical average
-        "amount_zscore",             # requires historical distribution
-        "time_since_prev_txn_min",   # requires previous transaction
-        "prior_txn_count",           # is the history flag itself
-        "velocity_5min",             # requires prior transactions in time window
-        "velocity_30min",            # requires prior transactions in time window
-        "velocity_60min",            # requires prior transactions in time window
-        "failed_ratio_trailing10",   # requires prior transactions to calculate ratio
-        "new_device_flag",           # compares against prior devices (0 for first txn)
-        "new_geo_flag",              # compares against prior geos (0 for first txn)
-    }
-
     flagged = result["fraud_probability"] >= decision_threshold
     header = narrative_header(result["fraud_probability"], decision_threshold)
     if flagged:
@@ -260,7 +285,7 @@ def build_explanation_text(result: dict, decision_threshold: float, top_k: int =
 
     # Filter out history-dependent features for cold-start BEFORE selecting top_k
     if is_cold_start:
-        pool = [c for c in pool if c["feature"] not in cold_start_exclude]
+        pool = [c for c in pool if c["feature"] not in COLD_START_EXCLUDE]
 
     top = pool[:top_k]
     reasons = [humanize_contribution(c) for c in top]

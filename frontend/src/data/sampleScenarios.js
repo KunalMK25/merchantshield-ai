@@ -29,7 +29,7 @@ function buildPriorHistory(customerId, { n = 8, device = "dev_known", geo = "reg
   }));
 }
 
-function buildScenario({ id, label, tierHint, description, customerId, amount, device, geo, timestamp }) {
+function buildScenario({ id, label, description, customerId, amount, device, geo, timestamp }) {
   const priorTransactions = buildPriorHistory(customerId);
   const transaction = {
     transaction_id: `demo_txn_${id}`,
@@ -44,14 +44,13 @@ function buildScenario({ id, label, tierHint, description, customerId, amount, d
     status: "success",
     account_created: "2024-01-01T00:00:00Z",
   };
-  return { id, label, tierHint, description, transaction, prior_transactions: priorTransactions };
+  return { id, label, description, transaction, prior_transactions: priorTransactions };
 }
 
 export const DEMO_SCENARIOS = [
   buildScenario({
     id: "low",
     label: "Routine repeat purchase",
-    tierHint: "Typically scores LOW",
     description: "Same device, same region, an amount consistent with this customer's usual spending.",
     customerId: "demo_cust_low",
     amount: 515.0,
@@ -61,7 +60,6 @@ export const DEMO_SCENARIOS = [
   buildScenario({
     id: "medium",
     label: "Unfamiliar region, known device",
-    tierHint: "Typically scores MEDIUM",
     description: "A larger-than-usual purchase from a region this customer hasn't transacted in before, but on their known device.",
     customerId: "demo_cust_medium",
     amount: 3500.0,
@@ -71,7 +69,6 @@ export const DEMO_SCENARIOS = [
   buildScenario({
     id: "high",
     label: "New device, unfamiliar region",
-    tierHint: "Typically scores HIGH",
     description: "A moderate purchase, but from both a device and a region never seen for this customer before.",
     customerId: "demo_cust_high",
     amount: 2500.0,
@@ -81,7 +78,6 @@ export const DEMO_SCENARIOS = [
   buildScenario({
     id: "critical",
     label: "Large purchase, new device and region",
-    tierHint: "Typically scores CRITICAL",
     description: "A very large purchase far outside this customer's normal spending, from a device and region never seen before.",
     customerId: "demo_cust_critical",
     amount: 45000.0,

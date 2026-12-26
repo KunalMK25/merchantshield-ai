@@ -16,7 +16,7 @@ const EVENT_LABEL = {
 };
 
 function ContestTable({ run, championName }) {
-  const rows = [...run.candidates].sort((a, b) => a.val.cost - b.val.cost);
+  const rows = [...run.candidates].sort((a, b) => (run.candidates[0].val.objective === "f1" ? b.val.f1 - a.val.f1 : a.val.cost - b.val.cost));
   const worst = Math.max(...rows.map((r) => r.val.cost));
   return (
     <div className="table-scroll">
@@ -93,8 +93,8 @@ export default function RegistryPage() {
       <header className="page-head">
         <h1 className="page-title">Model registry</h1>
         <p className="page-sub">
-          Every candidate is trained and scored on the same data. The one with the lowest expected
-          cost wins. It is recommended as the hero only if it clearly beats the serving model, and a person approves the change.
+          Five models learn from the same payments every night. The best balance of precision and recall wins and,
+          if it beats the serving model, becomes the day&apos;s hero and starts scoring payments.
         </p>
       </header>
 

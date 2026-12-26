@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from ml.features.build_features import build_features, columns_for
-from ml.evaluation.explainability import build_explanation_text
+from ml.evaluation.explainability import COLD_START_EXCLUDE, build_explanation_text
 from ml.evaluation.decision_engine import make_decision, InvalidTransactionError
 from ml.evaluation.policy import DECISION_THRESHOLD
 from ml.threats.rules import evaluate_threats
@@ -239,19 +239,7 @@ def explain_only(bundle: ModelBundle, request: RiskRequest) -> dict:
     # (these use sentinel/default values and should not be shown to frontend)
     contributions = result["contributions"]
     if is_cold_start:
-        cold_start_exclude = {
-            "amount_vs_avg_ratio",
-            "amount_zscore",
-            "time_since_prev_txn_min",
-            "prior_txn_count",
-            "velocity_5min",
-            "velocity_30min",
-            "velocity_60min",
-            "failed_ratio_trailing10",
-            "new_device_flag",
-            "new_geo_flag",
-        }
-        contributions = [c for c in contributions if c["feature"] not in cold_start_exclude]
+        contributions = [c for c in contributions if c["feature"] not in COLD_START_EXCLUDE]
 
     return dict(
         transaction_id=request.transaction.transaction_id,

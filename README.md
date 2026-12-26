@@ -434,6 +434,13 @@ page. The registry API (`/registry/*`) is read-only on purpose. See [Daily retra
 On the repo's synthetic data XGBoost narrowly wins validation (about 2% lower cost) but is worse on
 the held-out test set, so the margin correctly keeps LightGBM as champion.
 
+The daily blend workspace (`python -m ml.data.blend`) runs the contest differently. Its models also learn
+13 account-history signals (`ml/features/history_features.py`), the highest F1 wins (precision and recall
+together, recall at least 80% on validation), and the night's hero starts scoring payments at once
+(`auto_serve` in the workspace config); `--rollback` undoes it. On ten later days of simulated payments the
+26 December hero, CatBoost, reached 92.4% precision, 84.0% recall and 88.0% F1. The previous night's CatBoost,
+on that one brand-new day (49 fraudulent payments), reached 90.0%, 73.5% and 80.9%.
+
 ## Attacks on the payment itself
 
 Seven signals and five plain rules look for attacks on a payment rather than on an account
@@ -501,7 +508,8 @@ python -m ml.retrain.job --drift amount_scale=2.5   # shift the world on purpose
   time), and statistical tests on the saving (a paired bootstrap, then a sign-flip permutation test; both still
   called equivalent models significantly different on 9% to 10% of windows at a nominal 1%, because the cost
   difference is dominated by a few rare, large missed frauds). The daily job therefore only
-  recommends: a challenger must beat the serving model by 10%, and a person approves the change. The replay study
+  recommends by default: a challenger must beat the serving model by 10%, and a person approves the change (the
+  blend workspace serves its hero automatically instead). The replay study
   below was made earlier, when the job promoted models itself with a 7-run cooldown.
 
 ## Drift and anomaly monitoring
@@ -849,7 +857,7 @@ FastAPI backend with interactive docs at `/docs`. Full contract in
 | GET | `/registry/champion`, `/registry/runs`, `/registry/runs/{id}`, `/registry/events` | Model registry (read-only) |
 | GET | `/retrain/status`, `/retrain/log` | Scheduler state and retraining history (read-only) |
 | GET | `/registry/recommendation`, `/retrain/comparison` | Recommended hero; yesterday against today (read-only) |
-| GET | `/threats/scenarios`, `/threats/live`, `/threats/signal-study` | Attack demos, a sample of the latest day, results with and without the signals |
+| GET | `/threats/scenarios`, `/threats/live`, `/threats/signal-study` | Attack demos, every payment of the latest day (`/threats/payments/{id}` has the full record of one), results with and without the signals |
 | GET | `/monitoring/drift/latest`, `/monitoring/drift/history`, `/monitoring/anomalies/latest` | Drift and flagged accounts (read-only) |
 | GET | `/cases/summary`, `/cases/alerts`, `/cases/alerts/{id}`, `/cases/accounts`, `/cases/events` | Alert queue (read) |
 | POST | `/cases/alerts/{id}/hold`, `/cases/alerts/{id}/dismiss` | Analyst decisions on an alert |
@@ -869,13 +877,10 @@ original evaluation pages.
 
 | Page | What it shows |
 |---|---|
-| **Live** | Payments passing through the check; launch an attack and see it scored and named |
-| **Score a payment** | A demo scenario or manual transaction: probability, action, SHAP reasons |
-| **Daily hero** | The recommended model, yesterday against today, the five-model contest |
-| **Attacks** | Attacks caught by rules and models, and what the signals added |
-| **Drift** | Whether the data shifted and why, and which accounts look unusual |
-| **Alerts** | The analyst queue, review panel, held accounts and the audit trail |
-| **Records** | Model details and decisions, contest history, daily runs |
+| **Live** | Every payment of the latest day passing through the check. Filter them, then click any one for its animation, score, attacks, drift, alerts and record |
+| **Score a payment** | A demo scenario or manual transaction scored by the day's hero, with its precision, recall and alert line |
+| **Daily hero** | The model now scoring payments, yesterday against today, the five-model contest |
+| **Information** | Four panels: attacks caught, drift, the alert queue with its audit trail, and records of models, contests and daily runs |
 
 ## Screenshots
 

@@ -65,7 +65,7 @@ def _build_rules(decision_threshold: float):
             rule_id="HIGH_STEP_UP",
             action="STEP_UP_VERIFICATION",
             reason=(
-                f"Fraud probability is at or above the frozen cost-optimal decision "
+                f"Fraud probability is at or above this model's decision "
                 f"threshold ({decision_threshold}), warranting additional verification "
                 f"before the transaction proceeds."
             ),

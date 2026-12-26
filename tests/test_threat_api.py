@@ -1,4 +1,4 @@
-"""Payment attacks over HTTP: scenarios, evaluation, the live sample and the hero endpoints."""
+"""Payment attacks over HTTP: scenarios, evaluation, the live day and the hero endpoints."""
 
 import json
 
@@ -54,6 +54,10 @@ def test_live_results_and_comparison_are_empty_before_any_run(client, tmp_path):
         run = {"status": "ok", "comparison": {"today": 1}, "day_check": [], "threats": None, "decision": {}, "finished_at": "x"}
         (tmp_path / "retrain_log.jsonl").write_text(json.dumps(run) + "\n" + json.dumps({"status": "failed"}) + "\n")
         assert client.get("/threats/live").json()["payments"] == [{"id": "t"}]
+        assert client.get("/threats/payments/t").status_code == 404
+        (tmp_path / "day_details.json").write_text(json.dumps({"t": {"id": "t", "score": 7}}))
+        assert client.get("/threats/payments/t").json() == {"id": "t", "score": 7}
+        assert client.get("/threats/payments/other").status_code == 404
         assert client.get("/retrain/comparison").json()["comparison"] == {"today": 1}
     finally:
         client.app.state.retrain_data_dir = old

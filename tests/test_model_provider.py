@@ -122,7 +122,10 @@ def test_provider_with_no_champion_changes_nothing(tmp_path):
 # ------------------------------------------------------- through the real API
 
 def test_api_serves_and_hot_swaps_the_champion(tmp_path, entries, monkeypatch):
+    from starlette.datastructures import State
+
     from backend.main import app
+    monkeypatch.setattr(app, "state", State())   # the app is shared: don't leave this model serving for later tests
     reg, run_id = registry_with(tmp_path, entries, "lightgbm")
     monkeypatch.setattr(settings, "REGISTRY_DIR", str(tmp_path))
 

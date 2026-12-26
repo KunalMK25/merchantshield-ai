@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { motion } from "motion/react";
 import { api } from "../api/client";
 import { useLoad } from "../hooks/useLoad";
 import { attackName, count, day, modelName } from "../utils/names";
-import AttackSketches from "./AttackSketch";
+import StoryScene from "./StoryScene";
 import ErrorBanner from "./ErrorBanner";
 
 const load = async () => {
@@ -19,18 +20,29 @@ function Row({ label, value, total, now }) {
   );
 }
 
+const START = { id: "example", customer: "a customer", to: "a shop", amount: 1200, score: 96, action: "BLOCK", usual: [], flags: [], session: {} };
+const sample = (kind, change, session) => ({ ...START, ...change, kind, flags: [kind.toUpperCase()], session });
+const EXAMPLES = [
+  sample("changed_midway", { amount: 6400, to: "a stranger" }, { first_amount: 1200, first_receiver: "a shop" }),
+  sample("copied_payment", { score: 82 }, { reference: "ref_7f21" }),
+  sample("fake_request", { amount: 8500, to: "a stranger", score: 91 }, {}),
+  sample("unsafe_redirect", { score: 88 }, { page: "pay-verify.example" }),
+  sample("device_switch", { score: 97 }, { started_on: "the customer's phone", finished_on: "an unknown device" }),
+];
+
 export default function AttacksPage() {
+  const [example, setExample] = useState(EXAMPLES[0]);
   const { data, error } = useLoad(load);
   if (error) return <ErrorBanner message="Could not load attack results." detail={error} />;
   if (!data) return <p>Loading attack results.</p>;
   const { threats: t, study: s, date } = data;
   return (
     <>
-      <header className="page-head">
-        <h1 className="page-title">Attacks on the payment itself</h1>
-        <p className="page-sub">Copied payments, fake requests, changes on the way, popups and session takeovers. All attacks here are simulated, so these figures show how well simulated attacks are caught.</p>
-      </header>
-      <AttackSketches />
+      <p className="info-lead">Five ways a payment itself can be attacked. All attacks here are simulated, so the figures show how well simulated attacks are caught.</p>
+      <div className="subnav" role="group" aria-label="Attacks">
+        {EXAMPLES.map((e) => <button key={e.kind} type="button" className={`btn btn-ghost${example === e ? " active" : ""}`} aria-pressed={example === e} onClick={() => setExample(e)}>{attackName(e.kind)}</button>)}
+      </div>
+      <StoryScene payment={example} kind={example.kind} />
 
       {!t && !s && <p>No results yet. They appear after the first daily run.</p>}
 

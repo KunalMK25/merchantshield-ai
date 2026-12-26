@@ -5,8 +5,8 @@ One run does, in order:
   1. generate the next simulated day(s) of transactions, mirroring the demo data
   2. rebuild features over history + all generated days
   3. run the model contest on a rolling chronological split (latest days held out)
-  4. register the run and recommend a hero; the serving model changes only when a person approves
-     (python -m ml.contest.run --approve NAME)
+  4. register the run and name the hero. The blended workspace serves it at once (undo with
+     python -m ml.contest.run --rollback); elsewhere a person approves it first (--approve NAME)
   5. compare the day with the one before, and yesterday's models with today's unseen payments
 
 Run it from cron, or let the in-app scheduler call it:
@@ -77,6 +77,8 @@ class RetrainConfig:
     stream_path: Optional[str] = None  # held-back real days to replay (a prepared dataset workspace)
     cost: CostAssumptions = field(default_factory=CostAssumptions)
     anomaly: Optional[AnomalyConfig] = None    # calibrated detector thresholds for a dataset workspace
+    objective: str = "cost"            # "cost", or "f1" for the best balance of precision and recall
+    auto_serve: bool = False           # a new hero scores payments at once instead of waiting for a person
     alert_source: str = "unsupervised"         # or "supervised": alerts from the serving model's scores (needs labels)
 
     @classmethod
@@ -90,7 +92,8 @@ class RetrainConfig:
             stream_path=str(ws.stream_path) if ws.stream_path.exists() else None,
             cost=CostAssumptions(fp_cost=meta["fp_cost"], fn_cost_fraction=meta["fn_cost_fraction"]),
             bootstrap=False, generator=meta.get("generator", "history"), seed=meta.get("seed", 42),
-            n_customers=meta.get("n_customers", 2200))
+            n_customers=meta.get("n_customers", 2200), objective=meta.get("objective", "cost"),
+            auto_serve=meta.get("auto_serve", False))
         fields.update(overrides)
         return cls(**fields)
 
@@ -329,15 +332,17 @@ def run_daily_job(config: RetrainConfig = None) -> dict:
             check = daily_report.day_check(registry, new_feats, cost)
             hero_before = registry.recommendation() or registry.champion()
             columns = ALL_FEATURE_COLUMNS if "payment_ref" in raw_all else FEATURE_COLUMNS
-            entries = run_contest(train, val, test, names=names, cost=cost, seed=c.seed, columns=columns)
+            entries = run_contest(train, val, test, names=names, cost=cost, seed=c.seed, columns=columns,
+                                  objective=c.objective)
             winner = select_winner(entries)
             run_id = registry.register_run(
                 entries, data_note=f"{len(raw_all):,} rows through simulated day {sim_days[-1]}")
-            decision = recommend_hero(registry, run_id, val, cost, margin=c.margin)
+            decision = recommend_hero(registry, run_id, val, cost, margin=c.margin, objective=c.objective,
+                                      auto_serve=c.auto_serve)
             today = pd.Timestamp(state["day0"]) + pd.Timedelta(days=sim_days[-1])
             brief = lambda h: h and {k: h.get(k) for k in ("model_name", "run_id", "threshold", "action")}
             comparison = daily_report.two_days(raw_all, today.date(), brief(hero_before), brief(registry.recommendation()))
-            threats = _threats(registry, new_feats, c.data_dir, today.date())
+            threats = _threats(registry, new_feats, c.data_dir, today, sim_days[-1])
 
             report.update(
                 status="ok", sim_days=sim_days, new_rows=len(new), cost=asdict(cost),
@@ -358,14 +363,27 @@ def run_daily_job(config: RetrainConfig = None) -> dict:
                 _log(c.data_dir, report)
 
 
-def _threats(registry, new_feats, data_dir, date):
-    """Attack results for the new payments with the serving model, plus the sample for the live view."""
+def _account_alerts(data_dir, day) -> dict:
+    """That day's account alerts by customer; empty if monitoring did not run."""
+    try:
+        records = json.loads((Path(data_dir) / "anomalies" / f"day_{day:04d}.json").read_text())["records"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {r["customer_id"]: r for r in records}
+
+
+def _threats(registry, new_feats, data_dir, today, day):
+    """Attack results for the new payments with the serving model, plus a record of every payment of the last day."""
     champ = registry.champion()
     if champ is None:
         return None
-    prob = daily_report.score(registry.load_model(champ["run_id"], champ["model_name"]), new_feats)
+    model = registry.load_model(champ["run_id"], champ["model_name"])
+    prob = daily_report.score(model, new_feats)
     results = daily_report.threat_results(new_feats)
-    daily_report.write_live(Path(data_dir) / "live.json", new_feats, prob, results, champ, date)
+    last = (pd.to_datetime(new_feats["timestamp"]).dt.normalize() == today.normalize()).to_numpy()
+    daily_report.write_day(Path(data_dir), new_feats[last], model, prob[last],
+                           [r for r, keep in zip(results, last) if keep], champ, today.date(),
+                           _account_alerts(data_dir, day))
     return daily_report.threat_report(new_feats, prob, champ["threshold"], results)
 
 

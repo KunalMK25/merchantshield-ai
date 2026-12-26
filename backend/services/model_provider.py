@@ -29,8 +29,9 @@ def champion_key(champ):
     return None if champ is None else (champ["run_id"], champ["model_name"], champ["promoted_at"])
 
 
-def _selection_rule(champ):
-    return ("minimize total expected cost on validation subject to recall >= 80% "
+def _selection_rule(champ, objective="cost"):
+    goal = "maximize F1 (precision and recall together)" if objective == "f1" else "minimize total expected cost"
+    return (f"{goal} on validation subject to recall >= 80% "
             f"(registry champion, promoted {champ['promoted_at']})")
 
 
@@ -52,7 +53,7 @@ def build_champion_bundle(registry: ModelRegistry, champ: dict) -> ModelBundle:
     metadata = dict(cand.get("metadata") or {
         "model_name": f"{champ['model_name']}@{champ['run_id']}",
         "model_file": f"registry/runs/{champ['run_id']}/{champ['model_name']}.pkl",
-        "selection_rule": _selection_rule(champ),
+        "selection_rule": _selection_rule(champ, cand["val"].get("objective")),
         "validation_metrics_at_threshold": _as_serving_metrics(cand["val"]),
         "test_metrics_at_frozen_threshold": _as_serving_metrics(cand.get("test")),
     })

@@ -1,13 +1,11 @@
 // The line rosette engraved on banknotes (a guilloche): rings of overlapping waves. Risk 0..1 disturbs the
-// pattern and turns its ink from blue through saffron to red.
-
-export const LEVEL_VAR = { LOW: "--risk-low", MEDIUM: "--risk-medium", HIGH: "--risk-high", CRITICAL: "--risk-critical" };
+// pattern and turns its ink from green through yellow to red.
 
 const cssColor = (name, el) => getComputedStyle(el).getPropertyValue(name).trim();
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-// Colours come from the element, so a seal on a blue panel can carry its own inks
+// Colours come from the element, so a seal on the always-dark board can carry its own inks
 export function readInks(el) {
   return { low: rgb(cssColor("--risk-low", el)), mid: rgb(cssColor("--accent", el)), high: rgb(cssColor("--risk-critical", el)) };
 }
@@ -32,7 +30,7 @@ export function drawRosette(ctx, { x, y, radius, risk, time, inks, rings = 18 })
       if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
     }
     // Two inks blend across the rings, as in rainbow printing on notes
-    ctx.strokeStyle = ink(inks, Math.min(1, risk * 0.85 + depth * 0.32 * (1 - risk) + risk * 0.15), 0.35 + depth * 0.4);
+    ctx.strokeStyle = ink(inks, Math.min(1, risk + depth * 0.1 * (1 - risk)), 0.35 + depth * 0.4);
     ctx.stroke();
   }
 }

@@ -4,28 +4,6 @@ import { DEMO_SCENARIOS, emptyTransactionDraft } from "../data/sampleScenarios";
 const STATUS_OPTIONS  = ["success", "failed"];
 const PAYMENT_METHODS = ["card", "upi", "netbanking", "wallet"];
 
-/** Map tierHint string → CSS class suffix */
-function tierClass(hint) {
-  if (!hint) return "";
-  const h = hint.toLowerCase();
-  if (h.includes("critical")) return "tier-critical";
-  if (h.includes("high"))     return "tier-high";
-  if (h.includes("medium"))   return "tier-medium";
-  if (h.includes("low"))      return "tier-low";
-  return "";
-}
-
-/** Short badge label from tierHint */
-function tierLabel(hint) {
-  if (!hint) return "";
-  const h = hint.toLowerCase();
-  if (h.includes("critical")) return "Critical";
-  if (h.includes("high"))     return "High";
-  if (h.includes("medium"))   return "Medium";
-  if (h.includes("low"))      return "Low";
-  return hint;
-}
-
 export default function TransactionForm({ onSubmit, isSubmitting }) {
   const [mode, setMode]           = useState("scenario");
   const [selectedId, setSelectedId] = useState(null);
@@ -118,33 +96,25 @@ export default function TransactionForm({ onSubmit, isSubmitting }) {
             </div>
 
             <div className="scenario-list" role="list">
-              {DEMO_SCENARIOS.map(s => {
-                const tc = tierClass(s.tierHint);
-                return (
+              {DEMO_SCENARIOS.map(s => (
                   <button
                     key={s.id}
                     type="button"
                     role="listitem"
-                    className={`scenario-card ${tc} ${selectedId === s.id ? "selected" : ""}`}
+                    className={`scenario-card ${selectedId === s.id ? "selected" : ""}`}
                     onClick={() => handleScenarioSubmit(s)}
                     disabled={isSubmitting}
                     aria-pressed={selectedId === s.id}
-                    aria-label={`${s.label} — expected ${tierLabel(s.tierHint)} risk`}
+                    aria-label={s.label}
                   >
                     <div className="scenario-card-header">
                       <span className="scenario-card-label">{s.label}</span>
-                      {s.tierHint && (
-                        <span className={`scenario-tier-badge ${tc}`} aria-hidden="true">
-                          {tierLabel(s.tierHint)}
-                        </span>
-                      )}
                     </div>
                     {s.description && (
                       <div className="scenario-card-desc">{s.description}</div>
                     )}
                   </button>
-                );
-              })}
+              ))}
             </div>
           </>
         )}

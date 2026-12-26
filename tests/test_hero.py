@@ -17,7 +17,7 @@ MODELS = ["random_forest", "lightgbm"]
 def runs(tmp_path_factory):
     ws = Workspace("blend", root=tmp_path_factory.mktemp("ws"))
     prepare_workspace(ws, end="2026-02-01", days=24, n_customers=260)
-    kw = dict(models=MODELS, val_days=6, test_days=5)
+    kw = dict(models=MODELS, val_days=6, test_days=5, objective="cost", auto_serve=False)
     first = run_daily_job(RetrainConfig.from_workspace(ws, through="2026-02-02", **kw))
     served = ModelRegistry(ws.registry_dir).champion()
     second = run_daily_job(RetrainConfig.from_workspace(ws, through="2026-02-05", margin=-9.0, **kw))
@@ -76,3 +76,48 @@ def test_a_person_approves_the_recommendation(runs, capsys):
     assert reg.recommendation()["status"] == "approved"
     with pytest.raises(RegistryError):
         reg.approve("Asha")
+
+
+def test_the_blend_hero_scores_payments_at_once_and_every_payment_has_a_record(tmp_path):
+    ws = Workspace("blend", root=tmp_path)
+    prepare_workspace(ws, end="2026-02-01", days=24, n_customers=260)
+    kw = dict(models=MODELS, val_days=6, test_days=5)
+    run_daily_job(RetrainConfig.from_workspace(ws, through="2026-02-02", **kw))
+    report = run_daily_job(RetrainConfig.from_workspace(ws, through="2026-02-04", **kw))
+    reg = ModelRegistry(ws.registry_dir)
+    hero, serving = reg.recommendation(), reg.champion()
+    assert hero["status"] == "serving"
+    assert (hero["run_id"], hero["model_name"], hero["threshold"]) == (serving["run_id"], serving["model_name"], serving["threshold"])
+
+    live = json.loads((ws.data_dir / "live.json").read_text())
+    details = json.loads((ws.data_dir / "day_details.json").read_text())
+    assert live["date"] == "2026-02-04" and live["model"] == serving["model_name"]
+    assert live["total_payments"] == len(live["payments"]) == len(details) == report["comparison"]["today"]["payments"]
+    assert [p["time"] for p in live["payments"]] == sorted(p["time"] for p in live["payments"])
+    for p in live["payments"]:
+        d = details[p["id"]]
+        assert len(d["checks"]) == 5 and len(d["reasons"]) == 6 and d["record"]["model"] == serving["model_name"]
+        assert {c["id"] for c in d["checks"] if c["found"]} == set(p["flags"])
+        assert "attack_type" not in d and "is_fraud" not in d
+
+
+def test_a_better_hero_replaces_the_serving_one(tmp_path):
+    import numpy as np
+    import pandas as pd
+    from ml.contest.runner import run_contest
+    from ml.evaluation.cost_model import CostAssumptions
+    from ml.features.build_features import FEATURE_COLUMNS
+    from ml.registry.store import recommend_hero
+
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame(rng.normal(size=(1500, len(FEATURE_COLUMNS))), columns=FEATURE_COLUMNS).assign(amount=100.0)
+    df["is_fraud"] = (df["amount_zscore"] + 0.3 * rng.normal(size=1500) > 1.3).astype(int)
+    train, val = df[:1000], df[1000:]
+    contest = lambda t, name: run_contest(t, val, names=[name], objective="f1")
+    noisy = train.assign(is_fraud=np.where(rng.random(1000) < 0.15, 1 - train["is_fraud"], train["is_fraud"]))
+    reg, kw = ModelRegistry(tmp_path), dict(cost=CostAssumptions(), objective="f1", auto_serve=True, min_recall=0.0)
+    recommend_hero(reg, reg.register_run(contest(noisy[:150], "random_forest")), val, **kw)
+    assert reg.champion()["model_name"] == "random_forest"
+    out = recommend_hero(reg, reg.register_run(contest(train, "catboost")), val, **kw)
+    assert out["action"] == "switch" and out["promoted"] and reg.champion()["model_name"] == "catboost"
+    assert reg.rollback()["model_name"] == "random_forest"

@@ -80,9 +80,9 @@ export const api = {
 
   getComparison: () => request("/retrain/comparison"),
 
-  getThreatScenarios: () => request("/threats/scenarios"),
-
   getLivePayments: () => request("/threats/live"),
+
+  getPayment: (id) => request(`/threats/payments/${encodeURIComponent(id)}`),
 
   getSignalStudy: () => request("/threats/signal-study"),
 

@@ -1,59 +1,59 @@
 /* MerchantShield design tokens.
-   A blue map read through a railway signal panel: blue ground, white lines, square lamps, grey steel keys.
-   White is a payment, amber asks for a check, orange-red is stopped. No green, so it stays readable with
+   A near-black control screen where colour has one job: green is allowed, yellow is in between, red is
+   stopped. Everything else is white or grey, and every colour comes with a word, so it also reads with
    red-green colour blindness.
 
    Dark is the default; light is opt-in via <html data-theme="light">. Components only ever read these variables. */
 
 :root {
   /* ── Surfaces (dark default) ─────────────────────────────────── */
-  --bg:              #0a2440;
+  --bg:              #0b0c0f;
   --bg-gradient:     none;
-  --surface:         #10345a;
-  --surface-raised:  #17426e;
-  --surface-sunken:  #0e2d4f;
-  --surface-inset:   #0d2947;
-  --border:          #22507d;
-  --border-strong:   #4478a8;
-  --border-subtle:   #1a446c;
+  --surface:         #14161a;
+  --surface-raised:  #1f2227;
+  --surface-sunken:  #101215;
+  --surface-inset:   #0f1114;
+  --border:          #2b2f36;
+  --border-strong:   #555c67;
+  --border-subtle:   #22262c;
 
   /* ── Text ────────────────────────────────────────────────────── */
-  --text-primary:   #f3f6fa;
-  --text-secondary: #bfd0e6;
-  --text-tertiary:  #94add0;
-  --text-inverse:   #0a2440;
+  --text-primary:   #f2f4f7;
+  --text-secondary: #b9bfc8;
+  --text-tertiary:  #8d949f;
+  --text-inverse:   #0b0c0f;
 
   /* ── Brand accent ────────────────────────────────────────────── */
-  --accent:           #ffc53d;
-  --accent-soft:      rgba(255,197,61,0.18);
-  --accent-strong:    #ffd772;
-  --accent-muted:     rgba(255,197,61,0.09);
-  --accent-2:         #7db8f5;
+  --accent:           #ffffff;
+  --accent-soft:      rgba(255,255,255,0.14);
+  --accent-strong:    #ffffff;
+  --accent-muted:     rgba(255,255,255,0.06);
+  --accent-2:         #8f98a5;
 
   /* ── Risk severity (always paired with icon + text, never colour alone) ─ */
-  --risk-low:            #a9d3ff;
-  --risk-low-bg:         rgba(143,200,234,0.08);
-  --risk-low-border:     rgba(143,200,234,0.30);
-  --risk-low-muted:      rgba(143,200,234,0.16);
+  --risk-low:            #3ddc97;
+  --risk-low-bg:         rgba(61,220,151,0.08);
+  --risk-low-border:     rgba(61,220,151,0.32);
+  --risk-low-muted:      rgba(61,220,151,0.16);
 
-  --risk-medium:         #f2b441;
-  --risk-medium-bg:      rgba(242,180,65,0.08);
-  --risk-medium-border:  rgba(242,180,65,0.30);
-  --risk-medium-muted:   rgba(242,180,65,0.16);
+  --risk-medium:         #ffd23f;
+  --risk-medium-bg:      rgba(255,210,63,0.08);
+  --risk-medium-border:  rgba(255,210,63,0.32);
+  --risk-medium-muted:   rgba(255,210,63,0.16);
 
-  --risk-high:           #ff9552;
-  --risk-high-bg:        rgba(255,149,82,0.09);
-  --risk-high-border:    rgba(255,149,82,0.32);
-  --risk-high-muted:     rgba(255,149,82,0.17);
+  --risk-high:           #ff5a5f;
+  --risk-high-bg:        rgba(255,90,95,0.09);
+  --risk-high-border:    rgba(255,90,95,0.34);
+  --risk-high-muted:     rgba(255,90,95,0.17);
 
-  --risk-critical:       #ff7a52;
-  --risk-critical-bg:    rgba(255,106,77,0.09);
-  --risk-critical-border:rgba(255,106,77,0.34);
-  --risk-critical-muted: rgba(255,106,77,0.18);
+  --risk-critical:       #ff3d52;
+  --risk-critical-bg:    rgba(255,61,82,0.10);
+  --risk-critical-border:rgba(255,61,82,0.40);
+  --risk-critical-muted: rgba(255,61,82,0.18);
 
   /* ── Typography ──────────────────────────────────────────────── */
   --font-ui:   "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Libre Caslon Display", Baskerville, Georgia, serif;
+  --font-display: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* ── Shape ───────────────────────────────────────────────────── */
@@ -92,40 +92,40 @@
 }
 
 :root[data-theme="light"] {
-  --bg:              #dfe3e6;
+  --bg:              #eceef0;
   --bg-gradient:     none;
-  --surface:         #f4f6f7;
+  --surface:         #ffffff;
   --surface-raised:  #ffffff;
-  --surface-sunken:  #e9edef;
-  --surface-inset:   #e4e8eb;
-  --border:          #c2c9ce;
-  --border-strong:   #949ea6;
-  --border-subtle:   #d2d8dc;
+  --surface-sunken:  #f4f5f7;
+  --surface-inset:   #f0f2f4;
+  --border:          #cfd3d8;
+  --border-strong:   #8b929c;
+  --border-subtle:   #dfe2e6;
 
-  --text-primary:   #10233f;
-  --text-secondary: #3c4d63;
-  --text-tertiary:  #566579;
+  --text-primary:   #14171c;
+  --text-secondary: #454c57;
+  --text-tertiary:  #606875;
   --text-inverse:   #ffffff;
 
-  --accent:           #8a5a00;
-  --accent-soft:      #f3e3c1;
-  --accent-strong:    #6c4600;
-  --accent-muted:     #f6ecd8;
-  --accent-2:         #0b56b0;
+  --accent:           #14171c;
+  --accent-soft:      #dfe2e6;
+  --accent-strong:    #000000;
+  --accent-muted:     #f0f2f4;
+  --accent-2:         #6c7480;
 
-  --risk-low:            #0b56b0;
-  --risk-low-bg:         #e6f1f7;
-  --risk-low-border:     #a9cde1;
-  --risk-low-muted:      #d3e6f1;
+  --risk-low:            #0a7a4b;
+  --risk-low-bg:         #e9f7f0;
+  --risk-low-border:     #a5dcc2;
+  --risk-low-muted:      #d3efe1;
   --risk-medium:         #8a5a00;
   --risk-medium-bg:      #fffbeb;
   --risk-medium-border:  #fde68a;
   --risk-medium-muted:   #fef3c7;
-  --risk-high:           #a84408;
+  --risk-high:           #c0202f;
   --risk-high-bg:        #fff7ed;
   --risk-high-border:    #fed7aa;
   --risk-high-muted:     #ffedd5;
-  --risk-critical:       #b52e10;
+  --risk-critical:       #b80f24;
   --risk-critical-bg:    #fef2f2;
   --risk-critical-border:#fecaca;
   --risk-critical-muted: #fee2e2;

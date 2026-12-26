@@ -22,7 +22,7 @@ from pathlib import Path
 
 import joblib
 
-from ml.contest.selection import pick_threshold, select_winner
+from ml.contest.selection import pick_threshold, rank, select_winner
 from ml.features.build_features import columns_for
 
 
@@ -216,21 +216,26 @@ NOTHING_CAN_SERVE = "No tree-based candidate met the recall floor, so nothing ca
 def _best_servable(registry, run_id):
     qualified = [c for c in registry.get_run(run_id)["candidates"]
                  if c["tree_based"] and c["val"].get("recall_constraint_met")]
-    return min(qualified, key=lambda c: (c["val"]["cost"], c["name"])) if qualified else None
+    return min(qualified, key=lambda c: (rank(c["val"]), c["name"])) if qualified else None
 
 
-def _on_validation(registry, run_id, name, val, cost, min_recall):
+def _on_validation(registry, run_id, name, val, cost, min_recall, objective="cost"):
     model = registry.load_model(run_id, name)
     prob = model.predict_proba(val[columns_for(model)])[:, 1]
-    return pick_threshold(val["is_fraud"].values, prob, val["amount"].values, cost, min_recall)
+    return pick_threshold(val["is_fraud"].values, prob, val["amount"].values, cost, min_recall, objective)
 
 
-def recommend_hero(registry: ModelRegistry, run_id, val, cost, margin=0.10, min_recall=0.8):
+def recommend_hero(registry: ModelRegistry, run_id, val, cost, margin=0.10, min_recall=0.8, objective="cost",
+                   auto_serve=False):
     """
     Name today's hero without changing what serves. The best model of `run_id` and the serving model are
     scored on the same validation payments; the new one is recommended only if it is at least `margin`
     cheaper, otherwise the serving model stays the hero. A person applies it with ModelRegistry.approve.
     The one exception is an empty registry, where the first model is installed so that something can serve.
+
+    With objective "f1" the better balance of precision and recall wins outright and `margin` is not used.
+    With `auto_serve` a new hero starts serving at once, so the day's hero and the model that scores payments
+    are always the same one. The change is logged and ModelRegistry.rollback undoes it.
     """
     best, champ = _best_servable(registry, run_id), registry.champion()
     if best is None:
@@ -241,20 +246,34 @@ def recommend_hero(registry: ModelRegistry, run_id, val, cost, margin=0.10, min_
                "serving_cost": None, "saving": None, "action": "installed", "status": "serving", "reason": champ["reason"]}
         promoted = True
     else:
-        thr, new = _on_validation(registry, run_id, best["name"], val, cost, min_recall)
-        _, old = _on_validation(registry, champ["run_id"], champ["model_name"], val, cost, min_recall)
+        thr, new = _on_validation(registry, run_id, best["name"], val, cost, min_recall, objective)
+        _, old = _on_validation(registry, champ["run_id"], champ["model_name"], val, cost, min_recall, objective)
         saving = 1 - new["cost"] / old["cost"] if old["cost"] else 0.0
-        switch = new["recall_constraint_met"] and new["cost"] < old["cost"] * (1 - margin)
+        if objective == "f1":
+            better = new["f1"] > old["f1"]
+            again = best["name"] == champ["model_name"]
+            fresh, serving = (f"Tonight's {best['name']}", "the earlier one") if again else (best["name"], champ["model_name"])
+            why = (f"{fresh} balances catching fraud and avoiding false alarms better than {serving} "
+                   f"on the same payments (F1 {new['f1']:.2f} against {old['f1']:.2f}).")
+            why_not = (f"Keep the serving {champ['model_name']}. The best new model, {best['name']}, does not beat it on the same "
+                       f"payments (F1 {new['f1']:.2f} against {old['f1']:.2f}).")
+        else:
+            better = new["cost"] < old["cost"] * (1 - margin)
+            why = f"{best['name']} costs {saving:.0%} less than the serving {champ['model_name']} on the same payments."
+            why_not = (f"Keep {champ['model_name']}. The best new model, {best['name']}, is not at least "
+                       f"{margin:.0%} cheaper on the same payments ({new['cost']:,.0f} against {old['cost']:,.0f}).")
+        switch = new["recall_constraint_met"] and better
         promoted = False
         if switch:
             rec = {"run_id": run_id, "model_name": best["name"], "threshold": thr, "cost": new["cost"],
-                   "action": "switch", "status": "awaiting_approval",
-                   "reason": f"{best['name']} costs {saving:.0%} less than the serving {champ['model_name']} on the same payments."}
+                   "action": "switch", "status": "serving" if auto_serve else "awaiting_approval", "reason": why}
+            if auto_serve:
+                registry.promote(run_id, best["name"], reason=why, threshold=thr, val_cost=new["cost"])
+                promoted = True
         else:
             rec = {"run_id": champ["run_id"], "model_name": champ["model_name"], "threshold": champ["threshold"],
                    "cost": old["cost"], "action": "keep", "status": "serving",
-                   "reason": f"Keep {champ['model_name']}. The best new model, {best['name']}, is not at least "
-                             f"{margin:.0%} cheaper on the same payments ({new['cost']:,.0f} against {old['cost']:,.0f})."}
+                   "reason": why_not}
         rec.update(serving_cost=old["cost"], challenger=best["name"], challenger_cost=new["cost"], saving=saving)
     rec["recommended_at"] = _now()
     registry.save_recommendation(rec)

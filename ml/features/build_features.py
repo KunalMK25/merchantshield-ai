@@ -20,6 +20,7 @@ import pandas as pd
 # This file is also run directly as a script, when only its own folder is importable
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from ml.features.history_features import HISTORY_FEATURE_COLUMNS, add_history_features
 from ml.features.threat_features import THREAT_FEATURE_COLUMNS, add_threat_features
 
 
@@ -122,7 +123,8 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
         )
         out_frames.append(g)
 
-    result = pd.concat(out_frames, axis=0).sort_values("timestamp").reset_index(drop=True)
+    result = add_history_features(pd.concat(out_frames, ignore_index=True))
+    result = result.sort_values("timestamp").reset_index(drop=True)
 
     # hour-of-day / day-of-week (cyclical, no leakage risk - purely calendar)
     result["hour_of_day"] = result["timestamp"].dt.hour
@@ -150,14 +152,16 @@ FEATURE_COLUMNS = [
     "day_of_week",
 ]
 
-# The original 15 features, plus the payment-attack signals.
-ALL_FEATURE_COLUMNS = FEATURE_COLUMNS + THREAT_FEATURE_COLUMNS
+# The original 15 features, then the payment-attack signals, then the account-history signals.
+WITH_THREATS = FEATURE_COLUMNS + THREAT_FEATURE_COLUMNS
+ALL_FEATURE_COLUMNS = WITH_THREATS + HISTORY_FEATURE_COLUMNS
 
 
 def columns_for(model) -> list:
-    """The features a model was trained on. Older models use the original 15, newer ones all of them."""
-    n = getattr(model, "n_features_in_", len(FEATURE_COLUMNS))
-    return ALL_FEATURE_COLUMNS if n == len(ALL_FEATURE_COLUMNS) else FEATURE_COLUMNS
+    """The features a model was trained on. Older models use fewer of them."""
+    # CatBoost loses n_features_in_ when it is saved and loaded, but keeps its feature names
+    n = getattr(model, "n_features_in_", None) or len(getattr(model, "feature_names_", None) or FEATURE_COLUMNS)
+    return next((c for c in (ALL_FEATURE_COLUMNS, WITH_THREATS) if len(c) == n), FEATURE_COLUMNS)
 
 
 if __name__ == "__main__":

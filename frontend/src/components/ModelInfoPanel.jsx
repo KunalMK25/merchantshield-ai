@@ -64,8 +64,10 @@ export default function ModelInfoPanel({ modelInfo, isLoading, error }) {
 
         {/* Selection note */}
         <p className="model-selection-note">
-          Threshold selected by minimising expected cost on a validation set, subject to
-          ≥ 80% recall — not the default 0.5. Evaluated once on a held-out test set.
+          {m.selection_rule?.startsWith("maximize F1")
+            ? "The alert line is set where precision and recall are best together, while catching at least 80% of the fraud."
+            : "The alert line is set where missed fraud and false alarms cost least, while catching at least 80% of the fraud."}
+          {" "}It is chosen on one set of payments and the figures below come from later ones.
         </p>
 
         {/* Held-out test metrics */}
@@ -110,7 +112,7 @@ export default function ModelInfoPanel({ modelInfo, isLoading, error }) {
             {[
               ["THREAT_*",                "an attack rule matched",       "STEP_UP_VERIFICATION or BLOCK"],
               ["CRITICAL_BLOCK",          "p ≥ 0.80",                     "BLOCK"],
-              ["HIGH_STEP_UP",            "p ≥ 0.40",                     "STEP_UP_VERIFICATION"],
+              ["HIGH_STEP_UP",            `p ≥ ${m.decision_threshold?.toFixed(2)}`,                     "STEP_UP_VERIFICATION"],
               ["MEDIUM_AMOUNT_ESCALATION","p ≥ 0.15 and amt ≥ ₹25,000",  "STEP_UP_VERIFICATION"],
               ["MEDIUM_MONITOR",          "p ≥ 0.15",                     "ALLOW_WITH_MONITORING"],
               ["LOW_ALLOW",               "(catch-all)",                   "ALLOW"],
