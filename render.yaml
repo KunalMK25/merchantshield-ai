@@ -17,7 +17,5 @@ services:
     envVars:
       - key: PORT
         value: "8000"
-      - key: MS_RETRAIN_INTERVAL_HOURS
-        value: "0"
       - key: MS_ANALYST_TOKEN
         generateValue: true
