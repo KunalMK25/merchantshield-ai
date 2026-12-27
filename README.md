@@ -382,7 +382,7 @@ python ml/data/generate_synthetic.py && python ml/features/build_features.py    
 pytest
 ```
 
-569 tests pass, and 16 more need the IEEE-CIS files and are skipped without them. They cover the signals (including that none looks into the future), the contest, the
+573 tests pass, and 16 more need the IEEE-CIS files and are skipped without them. They cover the signals (including that none looks into the future), the contest, the
 decision policy and its limits, explanations, attack rules, drift, alerts, the nightly run and every API endpoint. GitHub
 runs them on every push, and also builds the Docker image and checks that the website starts from it.
 

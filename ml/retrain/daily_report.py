@@ -73,7 +73,7 @@ def threat_report(feats, probability, threshold, results) -> dict:
 def _reasons(columns, values, effects) -> list:
     """The strongest reasons behind one score: a plain fact, its direction, and its share of the whole push."""
     order = sorted(range(len(columns)), key=lambda i: -abs(effects[i]))[:TOP_REASONS]
-    total = sum(abs(e) for e in effects) or 1.0
+    total = float(sum(abs(e) for e in effects)) or 1.0
     out = []
     for i in order:
         text = humanize_contribution({"feature": columns[i], "value": float(values[i]), "shap_value": float(effects[i])})

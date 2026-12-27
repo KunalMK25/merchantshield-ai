@@ -2,6 +2,7 @@
 
 import json
 
+import pandas as pd
 import pytest
 
 from ml.contest import run as contest_cli
@@ -103,7 +104,6 @@ def test_the_blend_hero_scores_payments_at_once_and_every_payment_has_a_record(t
 
 def test_a_better_hero_replaces_the_serving_one(tmp_path):
     import numpy as np
-    import pandas as pd
     from ml.contest.runner import run_contest
     from ml.evaluation.cost_model import CostAssumptions
     from ml.features.build_features import FEATURE_COLUMNS
@@ -121,3 +121,22 @@ def test_a_better_hero_replaces_the_serving_one(tmp_path):
     out = recommend_hero(reg, reg.register_run(contest(train, "catboost")), val, **kw)
     assert out["action"] == "switch" and out["promoted"] and reg.champion()["model_name"] == "catboost"
     assert reg.rollback()["model_name"] == "random_forest"
+
+
+@pytest.mark.parametrize("name", ["random_forest", "lightgbm", "xgboost", "catboost"])
+def test_the_day_is_saved_whichever_model_wins(tmp_path, name):
+    # The models return different number types, and XGBoost's is one that JSON rejects
+    from ml.contest.runner import run_contest
+    from ml.features.build_features import build_features
+    from ml.retrain.daily_report import score, threat_results, write_day
+
+    ws = Workspace("blend", root=tmp_path)
+    prepare_workspace(ws, end="2026-02-01", days=20, n_customers=200)
+    feats = build_features(pd.read_csv(ws.raw_path)).sort_values("timestamp")
+    train, val, day = feats[:-1200], feats[-1200:-300], feats[-300:]
+    reg = ModelRegistry(ws.registry_dir)
+    model = reg.load_model(reg.register_run(run_contest(train, val, names=[name])), name)
+    write_day(tmp_path, day, model, score(model, day), threat_results(day),
+              {"model_name": name, "threshold": 0.4}, "2026-02-01")
+    assert len(json.loads((tmp_path / "live.json").read_text())["payments"]) == 300
+    assert len(json.loads((tmp_path / "day_details.json").read_text())) == 300
