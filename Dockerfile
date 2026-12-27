@@ -86,14 +86,16 @@ COPY --from=builder-node /app/frontend/dist ./frontend/dist
 RUN python ml/data/generate_synthetic.py && \
     python ml/features/build_features.py
 
-# Seed a small demo state so the registry, retraining, drift and alert pages are not empty on first view:
-# sixty blended days of history, then two daily runs so yesterday and today can be compared.
-# Disable with: docker build --build-arg SEED_DEMO=0 .
+# Start with results already in place, so no page is empty. The newest nightly results are downloaded; training
+# here instead (when they cannot be loaded) takes about a minute on GitHub but close to an hour on a free host.
+# Leave them out with: docker build --build-arg SEED_DEMO=0 .
 ARG SEED_DEMO=1
+ARG SNAPSHOT_URL=https://github.com/KunalMK25/merchantshield-ai/releases/download/nightly/blend.tar.gz
 RUN if [ "$SEED_DEMO" = "1" ]; then \
+        python -m ml.retrain.snapshot fetch "$SNAPSHOT_URL" || { \
         python -m ml.data.blend --prepare && \
         python -m ml.retrain.job --workspace blend --models lightgbm xgboost && \
-        python -m ml.retrain.job --workspace blend --models lightgbm xgboost ; \
+        python -m ml.retrain.job --workspace blend --models lightgbm xgboost ; } ; \
     fi
 
 # 8000 by default. Hosts such as Render and Hugging Face Spaces choose the port and pass it as $PORT.
@@ -109,7 +111,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # the container.
 # A hosted copy shows the results of the nightly job on GitHub and does not retrain by itself (free hosts have too
 # little memory). docker-compose.yml turns this around for a copy on your own computer.
-ENV MS_SNAPSHOT_URL=https://github.com/KunalMK25/merchantshield-ai/releases/download/nightly/blend.tar.gz \
+ENV MS_SNAPSHOT_URL=$SNAPSHOT_URL \
     MS_RETRAIN_INTERVAL_HOURS=0
 
 # The newest nightly results are loaded first; if that fails the baked-in ones are used.

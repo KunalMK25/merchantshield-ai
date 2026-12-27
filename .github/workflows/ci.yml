@@ -75,8 +75,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      # An empty address makes the build train its own results, which tests that path too
       - name: Build image (includes the seeded demo state)
-        run: docker build -t merchantshield-ai .
+        run: docker build --build-arg SNAPSHOT_URL= -t merchantshield-ai .
 
       - name: Start the container with an analyst token
         run: docker run -d --name ms -p 8000:8000 -e MS_SNAPSHOT_URL= -e MS_ANALYST_TOKEN=ci-secret merchantshield-ai
@@ -105,9 +106,10 @@ jobs:
 
       - name: The port can be chosen by the host
         run: |
-          docker run -d --name ms2 -p 7860:7860 -e PORT=7860 merchantshield-ai
+          docker run -d --name ms2 -p 7860:7860 -e PORT=7860 -e MS_SNAPSHOT_URL=https://github.com/KunalMK25/merchantshield-ai/releases/download/nightly/blend.tar.gz merchantshield-ai
           for i in $(seq 1 60); do curl -sf localhost:7860/health && break || sleep 3; done
           curl -sf localhost:7860/health | grep -q '"model_loaded":true'
+          docker logs ms2 2>&1 | grep -q "newest nightly results"
 
       - name: The site starts even when the nightly results cannot be loaded
         run: |
