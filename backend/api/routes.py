@@ -41,7 +41,7 @@ def health(request: Request):
             summary="Frozen model metadata",
             description="Returns the frozen model's version, decision threshold, feature list, "
                         "and the validation/test metrics recorded when the threshold was selected "
-                        "(Phase 5). This is read-only, static metadata -- it does not run inference.")
+                        ". This is read-only, static metadata -- it does not run inference.")
 def model_info(request: Request):
     bundle = current_bundle(request)
     if bundle is None:

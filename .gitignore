@@ -6,37 +6,22 @@ backend/data/*.db
 frontend/node_modules/
 frontend/dist/
 
-# Generated synthetic datasets (Phase 1) -- large (tens of MB), fully reproducible
+# Generated synthetic datasets -- large (tens of MB), fully reproducible
 # via `python3 ml/data/generate_synthetic.py` followed by
 # `python3 ml/features/build_features.py`. The generator and feature-engineering
 # SOURCE CODE remain tracked; only the generated CSV output is excluded.
 ml/data/*.csv
 
-# Trained model artifacts are intentionally tracked (see README) so the frozen
-# model, threshold, and metrics are reproducible/inspectable without retraining.
-# Do not add ml/models/ here.
+# The frozen original model is tracked on purpose; the other two are only written by train_candidates.py / train_baseline.py
+ml/models/baseline_logreg_v1.pkl
+ml/models/candidate_rf_v1.pkl
 
-# IEEE-CIS external validation — raw data and generated artifacts
-# The raw IEEE-CIS CSV files must be downloaded locally from Kaggle
-# (https://www.kaggle.com/c/ieee-fraud-detection). They are NOT redistributable
-# and must never be committed to this repository.
-# The experiment result JSONs and the external model are also excluded — they are
-# large, reproducible by running the experiment scripts, and may contain paths
-# specific to the local environment. The SOURCE CODE (adapter, features, split,
-# experiments, tests) is tracked; only outputs are excluded.
-#
-# Data location is controlled by the IEEE_DATA_DIR environment variable.
-# Default: C:/Users/user/Downloads/ieee_cis_inspect (or any local path outside
-# the repo). If data is accidentally placed inside the repo, these rules catch it.
+# IEEE-CIS: the data may not be redistributed, and results can be produced again
 ml/external/ieee/results/
-*.ieee_cis.csv
 train_transaction.csv
 train_identity.csv
 test_transaction.csv
 test_identity.csv
-# Phase 17 model artifact (reproducible by re-running heldout_validation.py)
-phase17_lgbm.pkl
-phase17_heldout_results.json
 
 # local virtualenv
 .venv/
@@ -50,3 +35,6 @@ ml/data_store/
 # raw dataset downloads (never commit these) and prepared dataset workspaces
 /data/
 ml/workspaces/
+
+# nightly results file
+*.tar.gz

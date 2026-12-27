@@ -1,5 +1,5 @@
 """
-Phase 4 tests: everything needed to SERVE a promoted champion other than lgbm_v1.
+Everything needed to SERVE a promoted champion other than lgbm_v1.
 
 - the SHAP explainer must work for every promotable model family
 - the decision policy must be able to use the champion's own threshold, while

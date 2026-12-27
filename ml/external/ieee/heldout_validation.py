@@ -1,5 +1,5 @@
 """
-Phase 17 — Real-Data Held-Out Validation
+Real-Data Held-Out Validation
 ===================================================
 
 PURPOSE
@@ -21,19 +21,19 @@ Labels represent confirmed chargebacks (isFraud=1).
 WHAT THIS MODULE IS
 -------------------
 - A clean, end-to-end real-data validation experiment.
-- Built entirely on top of the existing Phase 14/15 infrastructure.
+- Built entirely on top of the existing IEEE-CIS infrastructure.
 - Produces a machine-readable result JSON and a frozen held-out test score.
 - Does NOT modify lgbm_v1, its threshold, the synthetic pipeline, or any
-  Phase 14/15 results.
+  the earlier runs results.
 
 FEATURE SET
 -----------
 This experiment uses 16 features:
   - All 15 FEATURE_COLUMNS from MerchantShield's production feature pipeline
     (2 are inert on IEEE-CIS: new_device_flag=0, failed_ratio_trailing10=0)
-  - card_product_share from Phase 15 (selected winner, reduces FP by 17.7%)
+  - card_product_share (selected winner, reduces FP by 17.7%)
 
-This matches the Phase 15 winner variant exactly.
+This matches the winning variant exactly.
 
 DATA LOCATION (configurable)
 -----------------------------
@@ -54,7 +54,7 @@ competition host and is NOT used for reporting held-out metrics.
 
 CHRONOLOGICAL SPLIT
 -------------------
-Reuses the existing Phase 14 boundaries (declared before any modeling):
+Reuses the existing split boundaries (declared before any modeling):
   Train:       TransactionDT < 9,614,666   ≈ 383,851 rows  (days 0–110)
   Validation:  ≥ 9,614,666 and < 12,192,853 ≈  88,581 rows  (days 110–140)
   Test:        TransactionDT ≥ 12,192,853  ≈ 118,108 rows  (days 140–182)
@@ -124,10 +124,10 @@ _DEFAULT_DATA_DIR = r"C:\Users\user\Downloads\ieee_cis_inspect"
 IEEE_DATA_DIR = os.environ.get("IEEE_DATA_DIR", _DEFAULT_DATA_DIR)
 
 RESULTS_DIR = os.path.join(_ROOT, "ml", "external", "ieee", "results")
-RESULTS_PATH = os.path.join(RESULTS_DIR, "phase17_heldout_results.json")
-MODEL_PATH   = os.path.join(RESULTS_DIR, "phase17_lgbm.pkl")
+RESULTS_PATH = os.path.join(RESULTS_DIR, "heldout_results.json")
+MODEL_PATH   = os.path.join(RESULTS_DIR, "heldout_lgbm.pkl")
 
-# Phase 17 feature set: base 15 + card_product_share (Phase 15 winner)
+# Held-out feature set: base 15 + card_product_share
 P17_FEATURES = list(FEATURE_COLUMNS) + ["card_product_share"]
 
 # Cost model — same parameters as all prior experiments for comparability
@@ -154,7 +154,7 @@ def _check_data_available() -> tuple[str, str]:
         raise FileNotFoundError(
             f"\n{'='*70}\n"
             f"IEEE-CIS transaction file not found:\n  {txn_path}\n\n"
-            f"The Phase 17 real-data experiment requires the IEEE-CIS dataset.\n"
+            f"The Held-out real-data experiment requires the IEEE-CIS dataset.\n"
             f"It is NOT committed to this repository.\n\n"
             f"TO OBTAIN THE DATA:\n"
             f"  1. Create a free Kaggle account at https://www.kaggle.com\n"
@@ -233,9 +233,9 @@ def _select_threshold(sweep_rows):
 # Main experiment
 # ---------------------------------------------------------------------------
 
-def run_phase17(*, verbose: bool = True) -> dict:
+def run_heldout(*, verbose: bool = True) -> dict:
     """
-    Run the complete Phase 17 real-data validation.
+    Run the complete Held-out real-data validation.
 
     Returns the full results dict (also saved to RESULTS_PATH).
     Raises FileNotFoundError if data is unavailable.
@@ -279,20 +279,20 @@ def run_phase17(*, verbose: bool = True) -> dict:
     features, feat_info = build_ieee_features(adapted, verbose=verbose)
 
     # ------------------------------------------------------------------ #
-    # 3. Add card_product_share (Phase 15 winner)
+    # 3. Add card_product_share
     #    build_card_product_features requires TransactionDT-sorted input
     # ------------------------------------------------------------------ #
     if verbose:
-        print(f"\n[p17] Adding card_product_share (Phase 15 winner feature)…")
+        print(f"\n[p17] Adding card_product_share…")
     features_full = build_card_product_features(features)
 
     # Verify card_product_share is the only new column used
     assert "card_product_share" in features_full.columns
     assert "card_product_prior_count" in features_full.columns  # built internally
-    # We only add the *share* to P17_FEATURES, matching Phase 15's KEEP decision
+    # We only add the *share* to P17_FEATURES, the variant that was kept
 
     # ------------------------------------------------------------------ #
-    # 4. Chronological split (reuses Phase 14 boundaries)
+    # 4. Chronological split (reuses the original split boundaries)
     # ------------------------------------------------------------------ #
     if verbose:
         print(f"\n[p17] Applying chronological split…")
@@ -313,7 +313,7 @@ def run_phase17(*, verbose: bool = True) -> dict:
 
     # ------------------------------------------------------------------ #
     # 5. Train LightGBM on training partition only
-    #    Same architecture as Phase 14/15 for comparability.
+    #    Same architecture as the earlier runs for comparability.
     # ------------------------------------------------------------------ #
     n_pos = int(y_train.sum())
     n_neg = len(y_train) - n_pos
@@ -426,7 +426,7 @@ def run_phase17(*, verbose: bool = True) -> dict:
 
     elapsed = time.time() - t0
     results = {
-        "experiment": "phase17_heldout_validation",
+        "experiment": "heldout_heldout_validation",
         "description": (
             "Real-data held-out validation on IEEE-CIS fraud data. "
             "16 features (15 base + card_product_share). "
@@ -469,12 +469,12 @@ def run_phase17(*, verbose: bool = True) -> dict:
             "note": (
                 "new_device_flag and failed_ratio_trailing10 are constant 0 "
                 "because DeviceInfo is 79.9% missing and there is no status field "
-                "in IEEE-CIS. See docs/external_validation_ieee_cis.md."
+                "in IEEE-CIS. See docs/external_validation.md."
             ),
         },
         "model": {
             "family": "LightGBM",
-            "version": "phase17_lgbm",
+            "version": "heldout_lgbm",
             "artifact": MODEL_PATH,
             "random_seed": 42,
             "best_iteration": best_iter,
@@ -532,7 +532,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(
         description=(
-            "Phase 17 — real-data held-out validation. "
+            "Real-data held-out validation. "
             "Reads data from IEEE_DATA_DIR env variable "
             f"(default: {_DEFAULT_DATA_DIR})."
         )
@@ -554,4 +554,4 @@ if __name__ == "__main__":
         import ml.external.ieee.heldout_validation as _self
         _self.IEEE_DATA_DIR = args.data_dir
 
-    run_phase17(verbose=not args.quiet)
+    run_heldout(verbose=not args.quiet)

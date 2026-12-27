@@ -3,13 +3,13 @@
 // IMPORTANT: nothing here changes or re-derives a business decision. The `action`
 // string from the API is always displayed verbatim and is the source of truth.
 // ACTION_TIERS below is a purely visual grouping for at-a-glance color/iconography
-// (approved per the Phase 9 plan) -- it never substitutes for the real action value.
+// -- it never substitutes for the real action value.
 
 // NOTE on ALLOW_WITH_MONITORING's label: this system does not run any background
 // monitoring job, alerting, or re-scoring after a decision is made -- "MONITORED"
 // here describes a recommended review posture for this transaction (matching the
 // real policy_reason text from the decision engine), not an active running service.
-// Worded to avoid implying capability that doesn't exist (Phase 9.5 remediation).
+// Worded to avoid implying capability that doesn't exist.
 export const ACTION_TIERS = {
   ALLOW: { tier: "tier-approve", icon: "✓", label: "Allow" },
   ALLOW_WITH_MONITORING: {
@@ -58,11 +58,6 @@ export function friendlyFeatureLabel(featureKey) {
   return FEATURE_DISPLAY_LABELS[featureKey] || featureKey;
 }
 
-export function formatCurrency(amount) {
-  if (amount === null || amount === undefined || Number.isNaN(amount)) return "—";
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
-}
-
 export function formatPercent(probability, digits = 1) {
   if (probability === null || probability === undefined) return "—";
   return `${(probability * 100).toFixed(digits)}%`;
@@ -82,7 +77,7 @@ export function formatTimestamp(isoString) {
 
 // Displays only the last 4 characters of long identifiers where full precision
 // isn't needed for the reviewer to act -- avoids putting full raw IDs on screen
-// unnecessarily (see Phase 9 requirement: don't expose sensitive identifiers
+// unnecessarily (don't expose sensitive identifiers
 // unnecessarily). Full IDs remain available in the underlying data/audit log,
 // this only affects compact table/summary display.
 export function shortId(id, keep = 12) {

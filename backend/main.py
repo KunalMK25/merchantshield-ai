@@ -115,7 +115,7 @@ app.include_router(threat_router)
 
 # CORS is only needed when the frontend runs as a separate dev-server process
 # (`npm run dev` on a different port) against this API during development. The
-# production build (Phase 9) is served same-origin via StaticFiles below, where
+# production build is served same-origin via StaticFiles below, where
 # CORS plays no role at all. Left permissive here since this is a prototype with
 # no auth/session cookies to protect; tightening this is a config change, not a
 # code change, if this were ever deployed.

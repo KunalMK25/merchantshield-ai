@@ -396,11 +396,6 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
   font-weight: 600;
   opacity: 0.75;
 }
-.action-text-sub {
-  font-size: 11.5px;
-  margin-top: 4px;
-  opacity: 0.75;
-}
 .action-clarification {
   font-size: 11px;
   margin-top: 3px;
@@ -458,21 +453,6 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
   margin-bottom: 6px;
 }
 
-/* Risk badge */
-.risk-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 12px;
-  border: 1px solid;
-}
-.risk-badge.LOW      { color: var(--risk-low);      background: var(--risk-low-muted);      border-color: var(--risk-low-border); }
-.risk-badge.MEDIUM   { color: var(--risk-medium);   background: var(--risk-medium-muted);   border-color: var(--risk-medium-border); }
-.risk-badge.HIGH     { color: var(--risk-high);     background: var(--risk-high-muted);     border-color: var(--risk-high-border); }
-.risk-badge.CRITICAL { color: var(--risk-critical); background: var(--risk-critical-muted); border-color: var(--risk-critical-border); }
 
 /* Result meta footer */
 .result-meta {

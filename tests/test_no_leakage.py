@@ -1,7 +1,7 @@
 """
 Sanity checks that feature values for a transaction only depend on strictly-prior
 transactions for that customer. Run standalone (not yet wired into a test runner --
-that happens formally in Phase 11, this is an early integrity check for Phase 1).
+this is an early integrity check).
 """
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -57,4 +57,4 @@ if __name__ == "__main__":
     test_prior_txn_count_matches_history()
     test_new_device_flag_correctness()
     test_no_future_timestamp_used_in_velocity()
-    print("\nAll Phase 1 leakage sanity checks passed.")
+    print("\nAll leakage sanity checks passed.")

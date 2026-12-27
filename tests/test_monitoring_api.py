@@ -1,4 +1,4 @@
-"""Phase 5 tests: read-only monitoring endpoints."""
+"""Tests: read-only monitoring endpoints."""
 
 import json
 

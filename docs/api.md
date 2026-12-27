@@ -1,4 +1,4 @@
-# API Documentation (Phase 8)
+# API Documentation
 
 > This document covers the scoring endpoints (`/health`, `/model/info`, `/risk/*`, `/audit-log`). The registry, retraining, monitoring and alert-queue endpoints are listed in the root README and described live at `/docs`. `/risk/evaluate` also accepts seven optional fields about the payment session and returns `threats`, the attack rules that matched.
 
@@ -10,17 +10,17 @@ HTTP request
     ↓
 Pydantic validation (backend/schemas/transaction.py)
     ↓
-Feature engineering (ml/features/build_features.py -- Phase 1, UNCHANGED)
+Feature engineering (ml/features/build_features.py)
     ↓
-LightGBM inference (frozen model artifact, loaded once at startup)
+Model inference (the current hero, reloaded when a new one takes over)
     ↓
-Risk score/category (ml/evaluation/risk_scoring.py -- Phase 6, UNCHANGED)
+Risk score/category (ml/evaluation/risk_scoring.py)
     ↓
-SHAP explanation (ml/evaluation/explainability.py -- Phase 6, UNCHANGED)
+SHAP explanation (ml/evaluation/explainability.py)
     ↓
-Decision engine (ml/evaluation/decision_engine.py -- Phase 7, UNCHANGED)
+Decision engine (ml/evaluation/decision_engine.py)
     ↓
-Audit persistence (backend/services/audit_service.py -- new this phase)
+Audit persistence (backend/services/audit_service.py)
     ↓
 Structured JSON response
 ```
@@ -46,8 +46,8 @@ scored as this customer's first-ever observed transaction (which is also exactly
 
 This was the correct call rather than writing a second, simplified feature
 computation for "live" scoring — a second implementation would be an unmonitored
-second copy of Phase 1's leakage-sensitive logic, which is exactly the kind of
-duplication Phase 8 was told to avoid.
+second copy of the feature pipeline's leakage-sensitive logic, which is exactly the kind of
+duplication this project avoids.
 
 **Guardrails enforced by `RiskRequest` validation** (not by the model or decision
 engine — this is pure request-shape validation):

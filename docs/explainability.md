@@ -1,9 +1,8 @@
-# Explainability — Design Notes (Phase 6)
+# Explainability — Design Notes
 
 ## Why SHAP TreeExplainer
 
-The selected model (Phase 4) is LightGBM, a tree-ensemble. `shap.TreeExplainer` is
-appropriate here specifically because:
+Only tree models can become the hero, and `shap.TreeExplainer` suits them because:
 
 - It computes **exact** Shapley values for tree ensembles in polynomial time (not the
   sampling-based approximation required for arbitrary black-box models). There is no
@@ -25,7 +24,7 @@ considered and rejected for this component:
   coefficients to read off.
 
 Given the model is tree-based and per-transaction, per-decision explanations were
-a hard requirement (Section 9/11 of the project specification), TreeExplainer is the correct tool,
+a hard requirement, TreeExplainer is the correct tool,
 not a default reflex.
 
 ## Consistency verification
@@ -53,15 +52,8 @@ something the system silently papers over.
   name; a feature without a bespoke template still gets a grounded fallback sentence
   built from its real value and direction, never a generic or invented one.
 
-Additionally, the framing sentence ("Why this transaction was flagged" vs. "Top
-contributing factors — NOT flagged") is chosen from the actual decision outcome
-(probability vs. the frozen 0.40 threshold), not assumed. Early in this phase, the
-first implementation showed a "why this was flagged" narrative for a transaction that
-scored well *below* the decision threshold — the reasons themselves were accurate
-SHAP contributions, but the framing was misleading. This was caught by manually
-inspecting the demo output (`ml/evaluation/demo_explain.py`) before writing tests, and
-fixed by having `build_explanation_text()` branch explicitly on the real decision
-outcome rather than always adopting a "why flagged" tone.
+The heading ("Why this transaction was flagged" or "Top contributing factors", not flagged) follows the real decision
+outcome, so an allowed payment is never described as a flagged one.
 
 ## Limitations of this approach
 
@@ -69,12 +61,10 @@ outcome rather than always adopting a "why flagged" tone.
   `new_device_flag` means the *model* leans on that signal heavily — it is not proof
   the transaction is actually fraud, and the explanation should not be read as a
   certainty statement. This is exactly why every action downstream is a
-  *recommendation for human review*, not an automated financial action (Section 10 of
-  the project specification, implemented in Phase 10).
+  *recommendation for human review*, not an automated financial action.
 - **Correlated features can split credit.** `amount` and `amount_vs_avg_ratio` are
   related; SHAP can distribute "credit" for an unusual amount across both rather than
-  cleanly attributing it to one, which can make the top-5 list slightly redundant
-  (visible in the demo output above). We accept this rather than manually
+  cleanly attributing it to one, which can make the top-5 list slightly redundant. We accept this rather than manually
   de-duplicating, since silently merging SHAP attributions would itself be a form of
   fabrication.
 - **Local, not global, explanation.** Each explanation is specific to one transaction's
@@ -83,24 +73,24 @@ outcome rather than always adopting a "why flagged" tone.
 - **Depends on feature quality.** If a feature pipeline bug feeds a wrong value in
   (e.g. a stale rolling average), SHAP will faithfully explain the model's reaction to
   that *wrong* value — explainability doesn't validate feature correctness, which is
-  why the leakage/correctness tests from Phase 1 remain a separate, necessary layer.
+  why the leakage/correctness tests from the feature pipeline remain a separate, necessary layer.
 
 ## Separation from the decision layer
 
 This is a deliberate architectural boundary, not an implementation detail:
 
 ```
-LightGBM model            -> fraud_probability          (learned, Phase 3/4)
-risk_scoring.py            -> risk_score (0-100), category (rule-based, Phase 6)
-explainability.py          -> SHAP contributions + grounded reasons (Phase 6)
-[Phase 10] decision.py     -> recommended action (rule-based, driven by the frozen
+LightGBM model            -> fraud_probability          (learned)
+risk_scoring.py            -> risk_score (0-100), category (rule-based)
+explainability.py          -> SHAP contributions + grounded reasons
+decision_engine.py        -> recommended action (rule-based, driven by the frozen
                                0.40 probability threshold, NOT by the risk score bucket)
 ```
 
 SHAP and the risk score/category are **explanatory and informational** — they answer
 "how risky does the model think this is, and why." They do **not** decide the bounded
 action taken. The actual flag/allow decision uses the frozen, cost-optimized
-probability threshold (0.40) from Phase 5 directly. This means:
+probability threshold (0.40) from the threshold analysis directly. This means:
 
 - A transaction can display as "MEDIUM" risk (score 40–60) while sitting on either
   side of the 0.40 decision boundary — the score is for human legibility in the
@@ -108,7 +98,7 @@ probability threshold (0.40) from Phase 5 directly. This means:
 - Changing the risk-score bucket boundaries (e.g. moving MEDIUM's ceiling from 60 to
   55) never changes what action gets taken on any transaction — only how it's
   displayed. Changing the decision threshold does change actions, and doing so
-  requires rerunning the cost analysis from Phase 5, not a config tweak.
+  requires rerunning the cost analysis , not a config tweak.
 - This split means a reviewer can audit "why did the model think this was risky"
   (explainability) completely separately from "why did the system flag/allow this
   transaction" (deterministic policy) — matching the project's core architectural

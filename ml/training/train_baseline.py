@@ -1,8 +1,8 @@
 """
-Phase 3 baseline: Logistic Regression trained on the chronological split.
+Baseline: Logistic Regression trained on the chronological split.
 
 Establishes the performance floor that all candidate models must beat before
-any is considered for selection (Phase 4). Also defines `chronological_split`,
+any is considered for selection. Also defines `chronological_split`,
 which is the project's shared utility for every train/eval script — it is the
 single place where the day-boundary constants (train < day 40, 40 <= val < 50,
 test >= day 50) are applied to the feature DataFrame.

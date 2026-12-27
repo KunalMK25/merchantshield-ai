@@ -1,4 +1,4 @@
-"""Phase 6 tests: flags reach the alert queue from the daily job and from a backfill."""
+"""Tests: flags reach the alert queue from the daily job and from a backfill."""
 
 import json
 import os

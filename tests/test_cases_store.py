@@ -1,5 +1,5 @@
 """
-Phase 6 tests: the alert queue, simulated account holds, customer notices and audit trail.
+The alert queue, simulated account holds, customer notices and audit trail.
 
 The rule these tests protect: the system only RECOMMENDS. An account changes state only
 through an explicit, attributed human action, and every change leaves an audit event.

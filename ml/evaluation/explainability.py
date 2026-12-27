@@ -1,7 +1,7 @@
 """
 Explainability layer for MerchantShield AI.
 
-Uses shap.TreeExplainer on the frozen LightGBM model (unchanged from Phase 4/5).
+Uses shap.TreeExplainer on the frozen LightGBM model.
 
 GROUNDING RULE: every sentence produced by `humanize_contribution` is generated from
 a (feature_name, observed_value, shap_value) triple that actually came out of the

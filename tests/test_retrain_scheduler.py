@@ -1,4 +1,4 @@
-"""Phase 4 tests: the in-app scheduler and the read-only retraining status API."""
+"""Tests: the in-app scheduler and the read-only retraining status API."""
 
 import json
 import threading

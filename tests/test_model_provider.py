@@ -1,4 +1,4 @@
-"""Phase 4 tests: serving whichever model the registry says is champion, with hot reload."""
+"""Tests: serving whichever model the registry says is champion, with hot reload."""
 
 import os
 

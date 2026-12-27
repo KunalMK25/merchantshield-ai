@@ -3,19 +3,19 @@ Policy configuration for the MerchantShield decision engine.
 
 SOURCE OF TRUTH: raw fraud_probability from the LightGBM model, plus minimal
 transaction context (amount). The 0-100 risk_score / LOW-MEDIUM-HIGH-CRITICAL
-category from risk_scoring.py (Phase 6) is computed and attached to every decision
+category from risk_scoring.py is computed and attached to every decision
 record for human readability, but rules below are keyed on PROBABILITY, never on
 the score bucket -- this is deliberate (see docs/decision_engine.md) so that
 changing score-bucket display boundaries can never silently change what action is
 taken.
 
-DECISION_THRESHOLD (0.40) is the frozen, cost-optimized boundary from Phase 5. It is
+DECISION_THRESHOLD (0.40) is the frozen, cost-optimized boundary from the threshold analysis. It is
 NOT re-derived here and must not be changed without rerunning that analysis.
 
 CRITICAL_MIN (0.80) and the amount-escalation cutoff are additional POLICY
 assumptions layered on top of the frozen threshold, for splitting the "friction"
 region into "step up verification" vs "block outright". CRITICAL_MIN is chosen
-using evidence already collected in Phase 5's threshold sweep: at probability 0.80,
+using evidence already collected in the threshold sweep: at probability 0.80,
 validation precision was 0.941 (see ml/models/threshold_sweep_validation.csv) --
 i.e. when the model is this confident, the overwhelming majority of what it flags
 really is fraud, which is the bar we want before recommending an outright block
@@ -26,7 +26,7 @@ cost-model re-optimization, and is labeled as such.
 from dataclasses import dataclass
 from typing import Callable
 
-# Frozen from Phase 5 -- do not change without rerunning threshold_analysis.py
+# Frozen from the threshold analysis -- do not change without rerunning threshold_analysis.py
 DECISION_THRESHOLD = 0.40
 
 # Policy assumptions, layered on top of the frozen threshold (see module docstring)

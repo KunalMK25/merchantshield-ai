@@ -1,4 +1,4 @@
-"""Phase 5 tests: per-account anomaly detection (Isolation Forest + explainable signals)."""
+"""Tests: per-account anomaly detection (Isolation Forest + explainable signals)."""
 
 import os
 

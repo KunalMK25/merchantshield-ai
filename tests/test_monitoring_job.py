@@ -1,4 +1,4 @@
-"""Phase 5 tests: drift + anomaly monitoring inside the daily retraining job."""
+"""Tests: drift + anomaly monitoring inside the daily retraining job."""
 
 import json
 import os

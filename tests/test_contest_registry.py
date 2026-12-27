@@ -1,5 +1,5 @@
 """
-Phase 3 tests: model contest, threshold selection, and the model registry.
+Model contest, threshold selection, and the model registry.
 
 Everything here uses small synthetic frames so the whole file runs in seconds
 and never touches ml/data/features.csv or the served model.

@@ -1,7 +1,7 @@
 """
 Synthetic transaction data generator for MerchantShield AI.
 
-DESIGN PRINCIPLE (see docs/dataset.md for full writeup):
+DESIGN PRINCIPLE:
 ------------------------------------------------------------------
 This generator and the feature-engineering pipeline (ml/features/build_features.py)
 are deliberately written by two different "processes" that only communicate through

@@ -1,8 +1,8 @@
-# Decision Engine — Design Notes (Phase 7)
+# Decision Engine — Design Notes
 
 ## Why the decision layer is rule-based, not ML-based
 
-The LightGBM model's only job is estimating `P(fraud)` for a transaction. What the
+The model's only job is estimating `P(fraud)` for a transaction. What the
 system *does* with that number — allow it, watch it, ask for more verification, or
 block it — is a business policy decision, not a pattern-recognition problem. Rule-based
 logic is used here because:
@@ -13,13 +13,13 @@ logic is used here because:
   deeper without answering it.
 - **Reproducibility.** `evaluate_policy(probability, amount)` is a pure function —
   same inputs, same output, forever, unless someone deliberately edits the rule table.
-  This is required for the audit trail (Phase 10) to mean anything.
+  This is required for the audit trail to mean anything.
 - **Bounded, reviewable change.** Changing when the system blocks a transaction should
   be a one-line, reviewable diff to `policy.py`, not a retraining run with all the
   attendant uncertainty about what else might shift.
 - **Separation of concerns matches the project's core architecture**: ML estimates
-  probability → deterministic logic converts probability to a risk category (Phase 6)
-  → separate deterministic logic decides the action (this phase). Three independent,
+  probability → deterministic logic converts probability to a risk category
+  → separate deterministic logic decides the action . Three independent,
   independently-auditable layers.
 
 ## The exact action policy
@@ -36,15 +36,16 @@ Rules are evaluated in order; the **first match wins**. Source of truth is
 | 5 | `LOW_ALLOW` | (catch-all) | `ALLOW` |
 
 **Where each number comes from:**
-- `0.40` (`DECISION_THRESHOLD`) is **frozen** from Phase 5's cost-minimization
+- `0.40` (`DECISION_THRESHOLD`) is the original model's threshold; tonight's hero brings its own, chosen the same way, and
+  rule 2 uses that instead. It is **frozen** from the cost-minimization
   analysis on the validation set. Not re-derived here.
-- `0.80` (`CRITICAL_MIN`) is a **new policy assumption** introduced in this phase,
-  chosen using evidence already in hand: Phase 5's threshold sweep showed validation
+- `0.80` (`CRITICAL_MIN`) is a **new policy assumption** added by the policy,
+  chosen using evidence already in hand: the threshold sweep showed validation
   precision of 0.941 at threshold 0.80 — i.e., at that confidence level the model is
   right about fraud the overwhelming majority of the time, which is the bar set for
   recommending an outright block rather than a lower-friction step-up check. This is
   explicitly a policy choice layered on top of the model, not a re-run of the cost
-  optimization from Phase 5.
+  optimization from the threshold analysis.
 - `0.15` (`LOW_MAX`) and `Rs25,000` (`LARGE_AMOUNT_CUTOFF`) are simple, documented
   policy assumptions — not fit to data — reflecting "don't add friction for
   near-zero-risk transactions" and "a very large transaction deserves a second look
@@ -53,7 +54,7 @@ Rules are evaluated in order; the **first match wins**. Source of truth is
 
 **Why the risk-score bucket (LOW/MEDIUM/HIGH/CRITICAL, 0–100) is not used for
 action selection:** it's a display/audit convenience computed independently from
-probability by `risk_scoring.py` (Phase 6). Using it to drive actions would create a
+probability by `risk_scoring.py`. Using it to drive actions would create a
 second, redundant threshold system and make "why did this transaction get blocked"
 ambiguous between two competing definitions of risk level.
 `tests/test_decision_engine.py::test_risk_category_and_policy_action_are_independent`
@@ -61,6 +62,11 @@ demonstrates this concretely: a transaction at probability 0.25 displays as risk
 category **LOW** (score 25, ≤30) while the policy engine still recommends
 `ALLOW_WITH_MONITORING` — because 0.25 clears the *policy's* 0.15 floor. This looks
 like an inconsistency at first glance; it is intentional and tested.
+
+## Attack rules on top
+
+The attack rules in `ml/threats/rules.py` run beside the model. A matched rule can only make the action stricter, never
+weaker: the rule that matched is stored with the decision, so the reason stays readable. See the README for the rules.
 
 ## Why bounded actions instead of unconstrained autonomous actions
 
@@ -86,7 +92,7 @@ that has unilateral authority to act on it.
 All conditions use `>=`, so the boundary value itself belongs to the *higher-friction*
 side:
 - `probability == 0.40` exactly → `HIGH_STEP_UP` (not `MEDIUM_MONITOR`). This matches
-  the "flagged" framing already established in Phase 5/6 (a transaction at exactly the
+  the "flagged" framing already established by the threshold analysis (a transaction at exactly the
   decision threshold was already being treated as "flag" there).
 - `probability == 0.80` exactly → `CRITICAL_BLOCK` (not `HIGH_STEP_UP`).
 - `probability == 0.15` exactly → `MEDIUM_MONITOR` (not `LOW_ALLOW`).
@@ -137,20 +143,6 @@ oddity in the explanation layer can never silently change what happens to a
 transaction — at worst, it produces a confusing audit note next to an otherwise
 correct decision.
 
----
-
-## Final policy table
-
-*(see table above — reproduced here for the deliverable)*
-
-| Order | Rule ID | Condition | Action |
-|---|---|---|---|
-| 1 | CRITICAL_BLOCK | probability >= 0.80 | BLOCK |
-| 2 | HIGH_STEP_UP | probability >= 0.40 | STEP_UP_VERIFICATION |
-| 3 | MEDIUM_AMOUNT_ESCALATION | probability >= 0.15 AND amount >= Rs25,000 | STEP_UP_VERIFICATION |
-| 4 | MEDIUM_MONITOR | probability >= 0.15 | ALLOW_WITH_MONITORING |
-| 5 | LOW_ALLOW | (catch-all) | ALLOW |
-
 ## Example decisions
 
 **LOW** (real validation transaction, txn_0118343):
@@ -186,34 +178,3 @@ this is the intentional score/policy independence described above, not an error.
   "risk_score": 99, "risk_category": "CRITICAL"
 }
 ```
-
-## Test count and results
-
-`tests/test_decision_engine.py`: **51 tests passing**, covering all policy branches,
-exact boundary conditions, fail-safe behavior under a monkeypatched broken policy
-table, bool-as-probability rejection, and structural proof that SHAP cannot alter the
-action.
-
-Full project test suite (`tests/`): **203 non-integration tests passing** across 6
-test files — decision engine, explainability, API, leakage sanity, IEEE-CIS adapter,
-and card-product features. 5 additional integration tests require the local IEEE-CIS
-dataset and are automatically skipped in CI.
-
-## Edge cases discovered during implementation
-
-1. **My own test assumptions were wrong, not the code.** Two early tests assumed
-   `risk_category` and the policy action would always "agree" (e.g. expected MEDIUM
-   category alongside a MEDIUM_MONITOR action). They failed — correctly — because the
-   two systems are deliberately decoupled (see above). Fixed by picking probabilities
-   where they do align for the simple representative tests, and adding a dedicated
-   test that asserts the divergence explicitly, so this isn't accidentally "fixed"
-   into false coupling later.
-2. **`bool` silently satisfying `isinstance(x, (int, float))`.** Python's `bool` is an
-   `int` subclass, so an accidental `True`/`False` passed as a probability would
-   otherwise silently become `1.0`/`0.0` — a dangerous silent coercion for a fraud
-   probability. Added an explicit `isinstance(x, bool)` check ahead of the numeric
-   check to reject this outright rather than accept it.
-3. **`inf`/`-inf` pass Python's `0 <= x <= 1` check incorrectly in some numeric edge
-   cases if not handled explicitly** — verified this is actually handled correctly
-   by the straightforward range check (`inf` fails `<= 1.0` as expected), but added
-   explicit test coverage for it rather than assuming.

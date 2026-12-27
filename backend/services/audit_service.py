@@ -1,8 +1,7 @@
 """
 Audit persistence.
 
-WHAT'S STORED AND WHY (deliberately minimal -- see Phase 8 instruction against
-storing unnecessary sensitive information):
+WHAT'S STORED AND WHY (deliberately minimal: no storing unnecessary sensitive information):
 - transaction_id, timestamp, model_version, fraud_probability, threshold,
   risk_score, risk_category, action, policy_rule_id, policy_reason, request_id:
   the exact fields needed to reconstruct WHAT the system decided and WHY, per
@@ -13,8 +12,7 @@ storing unnecessary sensitive information):
   requirement: the decision record is the durable governance artifact, the
   explanation is attached alongside it but is conceptually a distinct kind of
   data (derived, human-readable narrative vs. the hard decision facts).
-- source ("demo" | "manual"): purely descriptive request-origin metadata (Phase 9.5
-  remediation) so a reviewer of the audit log can tell a dashboard demo-scenario
+- source ("demo" | "manual"): purely descriptive request-origin metadata so a reviewer of the audit log can tell a dashboard demo-scenario
   evaluation apart from a hand-entered one. Set by the API layer from the request
   payload, never read or used by the decision engine -- it has no bearing on the
   decision itself.

@@ -107,4 +107,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # --host 0.0.0.0 is required inside Docker so the port is reachable from the
 # host via the -p 8000:8000 mapping; 127.0.0.1 would only be accessible inside
 # the container.
-CMD ["sh", "-c", "python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# With MS_SNAPSHOT_URL set, the newest nightly results are loaded first; if that fails the baked-in ones are used.
+CMD ["sh", "-c", "if [ -n \"$MS_SNAPSHOT_URL\" ]; then python -m ml.retrain.snapshot fetch \"$MS_SNAPSHOT_URL\" || echo 'Nightly results unavailable, using the built-in ones'; fi; exec python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

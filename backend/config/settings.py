@@ -3,8 +3,8 @@ Backend configuration.
 
 IMPORTANT: this module does NOT define 0.40, 0.80, or any other policy number.
 Those live exactly once, in ml/evaluation/policy.py, and are imported wherever
-needed (see services/risk_service.py). Duplicating them here would violate the
-Phase 8 instruction against re-implementing decision logic in the API layer.
+needed (see services/risk_service.py). Duplicating them here would violate
+the rule against re-implementing decision logic in the API layer.
 """
 
 import json

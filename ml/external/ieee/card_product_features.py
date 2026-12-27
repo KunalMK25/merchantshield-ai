@@ -1,10 +1,10 @@
 """
-Phase 15 — Card-to-product/category familiarity features.
+Card-to-product/category familiarity features.
 
 PURPOSE
 -------
 Test whether card-to-ProductCD familiarity features improve the external
-IEEE-CIS model's precision/recall tradeoff compared to the Phase 14 baseline.
+IEEE-CIS model's precision/recall tradeoff compared to the 15-feature baseline.
 
 This module is EXPERIMENT-ONLY. It does NOT:
   - modify the production MerchantShield feature pipeline (build_features.py)
@@ -12,9 +12,9 @@ This module is EXPERIMENT-ONLY. It does NOT:
   - modify any existing synthetic pipeline
   - merge these features into the MerchantShield API or frontend
 
-HYPOTHESIS (Phase 14 evidence)
+HYPOTHESIS
 -------------------------------
-The Phase 14 FP analysis revealed that false positives often involve elevated
+The baseline FP analysis revealed that false positives often involve elevated
 amounts relative to card history (amount_vs_avg_ratio 1.28× for FP vs TN).
 However, the model cannot distinguish whether a high-amount transaction in an
 *unusual product category* for that card is more suspicious than an equally

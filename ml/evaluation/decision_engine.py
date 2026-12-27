@@ -1,7 +1,7 @@
 """
 Decision engine: combines a validated fraud probability + transaction context with
 the deterministic policy (policy.py) and the existing risk-scoring layer
-(risk_scoring.py, Phase 6, unchanged) to produce a structured decision record.
+(risk_scoring.py, unchanged) to produce a structured decision record.
 
 ARCHITECTURAL RULE, ENFORCED HERE:
 SHAP explanations (model_explanation) are attached to the decision record for
@@ -12,7 +12,7 @@ module. See tests/test_decision_engine.py::test_shap_values_cannot_alter_action
 for a direct proof of this.
 
 This phase does not write to any database or log -- it only returns the decision
-record. Persistence is Phase 10+ (audit trail).
+record. Persistence is the audit trail's job.
 """
 
 from dataclasses import dataclass, asdict
@@ -22,7 +22,7 @@ from typing import Optional, Any
 from ml.evaluation.policy import evaluate_policy, evaluate_policy_at, DECISION_THRESHOLD
 from ml.evaluation.risk_scoring import score_transaction
 
-MODEL_VERSION = "lgbm_v1"  # matches ml/models/candidate_lgbm_v1.pkl, frozen since Phase 4/5
+MODEL_VERSION = "lgbm_v1"  # matches ml/models/candidate_lgbm_v1.pkl, frozen
 
 ACTION_ORDER = ["ALLOW", "ALLOW_WITH_MONITORING", "STEP_UP_VERIFICATION", "BLOCK"]
 
@@ -103,7 +103,7 @@ def make_decision(
     amt = _validate_amount(amount)
 
     # risk_score/category: informational only, derived from probability via the
-    # existing (Phase 6, unchanged) deterministic scoring function -- NOT used
+    # existing deterministic scoring function -- NOT used
     # below to pick the action.
     risk = score_transaction(probability)
 

@@ -1,5 +1,5 @@
 """
-Tests for ml/external/ieee/card_product_features.py — Phase 15.
+Tests for ml/external/ieee/card_product_features.py.
 
 DESIGN
 ------

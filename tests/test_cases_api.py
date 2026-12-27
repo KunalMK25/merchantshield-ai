@@ -1,4 +1,4 @@
-"""Phase 6 tests: the case-management API and its analyst guard."""
+"""Tests: the case-management API and its analyst guard."""
 
 import pytest
 from fastapi import FastAPI

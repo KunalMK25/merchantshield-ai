@@ -1,4 +1,4 @@
-"""API tests for the read-only model registry endpoints (Phase 3)."""
+"""API tests for the read-only model registry endpoints."""
 
 import numpy as np
 import pandas as pd

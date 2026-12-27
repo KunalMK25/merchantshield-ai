@@ -65,9 +65,6 @@ export const api = {
 
   getModelInfo: () => request("/model/info"),
 
-  scoreTransaction: (payload) =>
-    request("/risk/score", { method: "POST", body: JSON.stringify(payload) }),
-
   explainTransaction: (payload) =>
     request("/risk/explain", { method: "POST", body: JSON.stringify(payload) }),
 

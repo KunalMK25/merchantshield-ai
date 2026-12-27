@@ -1,4 +1,4 @@
-"""Phase 4 tests: the daily synthetic batch generator and its on-disk store."""
+"""Tests: the daily synthetic batch generator and its on-disk store."""
 
 import os
 

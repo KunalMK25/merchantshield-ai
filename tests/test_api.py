@@ -53,14 +53,14 @@ def test_model_info_endpoint_returns_frozen_metadata(client):
     r = client.get("/model/info")
     assert r.status_code == 200
     body = r.json()
-    assert body["decision_threshold"] == 0.40  # frozen from Phase 5, must appear here unchanged
+    assert body["decision_threshold"] == 0.40  # frozen from the threshold analysis, must appear here unchanged
     assert "feature_columns" in body and len(body["feature_columns"]) == 15
     assert "validation_metrics_at_threshold" in body
     assert "test_metrics_at_frozen_threshold" in body
 
 
 def test_api_root_endpoint(client):
-    # Phase 9: "/" now serves the built frontend (StaticFiles), so the service
+    # "/" now serves the built frontend (StaticFiles), so the service
     # identification JSON that used to live at "/" moved to "/api".
     r = client.get("/api")
     assert r.status_code == 200

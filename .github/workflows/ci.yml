@@ -109,6 +109,13 @@ jobs:
           for i in $(seq 1 60); do curl -sf localhost:7860/health && break || sleep 3; done
           curl -sf localhost:7860/health | grep -q '"model_loaded":true'
 
+      - name: The site starts even when the nightly results cannot be loaded
+        run: |
+          docker run -d --name ms3 -p 7861:8000 -e MS_SNAPSHOT_URL=http://127.0.0.1:9/none.tar.gz merchantshield-ai
+          for i in $(seq 1 60); do curl -sf localhost:7861/health && break || sleep 3; done
+          curl -sf localhost:7861/threats/live | grep -q '"payments"'
+          docker logs ms3 2>&1 | grep -q "using the built-in ones"
+
       - name: Container logs
         if: always()
         run: docker logs ms | tail -30

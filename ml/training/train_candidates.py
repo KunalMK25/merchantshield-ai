@@ -1,5 +1,5 @@
 """
-Phase 4: Candidate model comparison (Random Forest, LightGBM) vs. the existing
+Candidate model comparison (Random Forest, LightGBM) vs. the existing
 Logistic Regression baseline.
 
 RULES FOLLOWED:
@@ -59,7 +59,7 @@ def main():
     X_test, y_test = test[FEATURE_COLUMNS], test["is_fraud"].values
     amt_val, amt_test = val["amount"].values, test["amount"].values
 
-    print(f"Train={len(train):,}  Val={len(val):,}  Test={len(test):,}  (unchanged from Phase 1)\n")
+    print(f"Train={len(train):,}  Val={len(val):,}  Test={len(test):,}  (unchanged from the feature pipeline)\n")
 
     results = {}
     fitted_models = {}
@@ -141,7 +141,7 @@ def main():
     n_neg = len(y_train) - n_pos
     scale_pos_weight = n_neg / n_pos
 
-    # BUG FOUND DURING THIS PHASE, DOCUMENTED HONESTLY (see docs/failure-analysis.md):
+    # Note on an earlier bug:
     # eval_metric="average_precision" was originally used for early stopping and stopped
     # training after iteration 1 (val PR-AUC 0.64), producing a broken model with
     # probabilities capped near 0.35 -- at a 0.5 threshold this classified EVERY
@@ -218,7 +218,7 @@ def main():
     for name, r in results.items():
         tt = r["train_time"]
         it = r["infer_time_ms"]
-        tt_s = f"{tt:.1f}s" if tt is not None else "n/a (reused from Phase 1)"
+        tt_s = f"{tt:.1f}s" if tt is not None else "n/a (reused from the feature pipeline)"
         it_s = f"{it:.2f}ms/1000 rows" if it is not None else "n/a"
         print(f"  {name:45s} train_time={tt_s:20s} inference={it_s}")
 

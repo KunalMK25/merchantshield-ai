@@ -225,7 +225,7 @@ def test_decision_record_includes_model_version_and_threshold():
 
 
 def test_model_version_matches_frozen_metadata_file():
-    # Regression guard (Phase 9.5 remediation): decision_engine.MODEL_VERSION is the
+    # Regression guard: decision_engine.MODEL_VERSION is the
     # single source of truth for the model's public label. The frozen metadata file
     # (used by /health, /model/info, /risk/score, /risk/explain) must carry the exact
     # same value, or different API responses would show different "model versions"
@@ -240,7 +240,7 @@ def test_model_version_matches_frozen_metadata_file():
 
 
 def test_risk_category_and_policy_action_are_independent():
-    # Architectural guarantee from Phase 6/7: the 0-100 risk_score bucket is
+    # Architectural guarantee: the 0-100 risk_score bucket is
     # informational only and is NOT the source of truth for the action.
     # p=0.25 -> risk_score=25 -> bucket is LOW (<=30) per risk_scoring.py,
     # but policy fires MEDIUM_MONITOR because 0.25 >= LOW_MAX(0.15). If a future

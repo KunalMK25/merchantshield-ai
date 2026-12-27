@@ -1,0 +1,68 @@
+# The midnight run: adds the day that just ended, retrains the five models, picks the day's hero and
+# attaches the result to the `nightly` release, where the hosted website picks it up.
+name: Nightly retraining
+
+on:
+  schedule:
+    # 00:07 and 03:07 in India (GitHub uses UTC). GitHub can start late or skip a run, so there is a second
+    # try; it does nothing if the first one worked. Days that were missed are added by the next run.
+    - cron: "37 18 * * *"
+    - cron: "37 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write     # attach the results to the release
+  actions: write      # keep this schedule switched on
+
+concurrency: nightly
+
+env:
+  TZ: Asia/Kolkata
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash      # stops on a failure inside a pipe too
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # A failed download stops the run here, so an existing history is never replaced by a new one
+      - name: Load the history, or start one
+        run: |
+          if gh release view nightly --json assets --jq '.assets[].name' 2>/dev/null | grep -qx blend.tar.gz; then
+            gh release download nightly --pattern blend.tar.gz
+            python -m ml.retrain.snapshot fetch blend.tar.gz
+          else
+            python -m ml.data.blend --prepare
+          fi
+
+      - name: Add the missing days and retrain
+        id: retrain
+        run: |
+          python -m ml.retrain.job --workspace blend --catch-up | tee -a "$GITHUB_STEP_SUMMARY" job.log
+          grep -q '^Already up to date' job.log || echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the results
+        if: steps.retrain.outputs.changed == 'true'
+        run: |
+          python -m ml.retrain.snapshot pack blend.tar.gz
+          gh release view nightly >/dev/null 2>&1 || gh release create nightly --prerelease --title "Nightly results" \
+            --notes "Written by the nightly job: simulated payments, the trained models and their results. The website loads this file."
+          gh release upload nightly blend.tar.gz --clobber
+
+      # GitHub switches a schedule off after 60 days without a commit; switching it on again resets that
+      - name: Keep the schedule on
+        if: always()
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/nightly.yml/enable"

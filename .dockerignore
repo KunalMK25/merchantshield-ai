@@ -42,9 +42,7 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 
-# Screenshots (not needed in image)
-screenshots/
-
-# docs (not needed in runtime image -- available at /docs API endpoint instead)
-# (keep this commented out if you want docs/ in the image for reference)
-# docs/
+# Documentation
+docs/
+deck/
+*.tar.gz

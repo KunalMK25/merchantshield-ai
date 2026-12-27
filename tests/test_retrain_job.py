@@ -1,4 +1,4 @@
-"""Phase 4 tests: the daily retraining job (generate a day, retrain, maybe promote)."""
+"""Tests: the daily retraining job (generate a day, retrain, maybe promote)."""
 
 import json
 import os

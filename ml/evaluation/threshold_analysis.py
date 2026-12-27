@@ -1,8 +1,8 @@
 """
-Phase 5: Threshold selection + cost sensitivity analysis.
+Threshold selection + cost sensitivity analysis.
 
 RULES FOLLOWED:
-- LightGBM model from Phase 4 (ml/models/candidate_lgbm_v1.pkl) is loaded, NOT retrained.
+- LightGBM model from train_candidates.py (ml/models/candidate_lgbm_v1.pkl) is loaded, NOT retrained.
 - Feature pipeline, dataset, split are unchanged (same chronological boundaries as before).
 - Threshold is chosen using VALIDATION predictions only.
 - Test set is scored exactly once, at the single frozen threshold, at the very end.

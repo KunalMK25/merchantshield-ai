@@ -6,7 +6,7 @@ applies a fixed, documented, auditable transform to get a 0-100 risk score and a
 category label. Nothing here is learned or fit to data -- it's business logic that
 a risk analyst can read, question, and change without retraining anything.
 
-NOTE ON RELATIONSHIP TO THE DECISION THRESHOLD (0.40, from Phase 5):
+NOTE ON RELATIONSHIP TO THE DECISION THRESHOLD (0.40, from the threshold analysis):
 The 0-100 score/category shown here is a continuous, human-readable risk indicator.
 The binary "flag vs allow" decision used elsewhere in the system uses the frozen
 cost-optimal probability threshold (0.40) directly, NOT the score buckets below.

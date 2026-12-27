@@ -5,10 +5,10 @@ inference -> risk scoring -> SHAP explanation -> decision engine for the API.
 This module deliberately contains NO business/policy logic of its own. It:
   - builds a raw transaction DataFrame from validated Pydantic input (pure data
     marshalling, not a decision),
-  - calls the EXISTING build_features() (Phase 1, unchanged),
+  - calls the EXISTING build_features(),
   - validates model output before downstream processing (V2 hardening),
-  - calls the EXISTING RiskExplainer.explain() (Phase 6, unchanged),
-  - calls the EXISTING build_explanation_text() (Phase 6, unchanged),
+  - calls the EXISTING RiskExplainer.explain(),
+  - calls the EXISTING build_explanation_text(),
   - calls evaluate_threats() for named payment attacks, which can only raise the action,
   - calls the EXISTING make_decision().
 Every threshold, rule, and scoring formula is owned by those modules, imported

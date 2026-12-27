@@ -1,5 +1,5 @@
 """
-Tests for ml/external/ieee/heldout_validation.py — Phase 17.
+Tests for ml/external/ieee/heldout_validation.py.
 
 DESIGN
 ------
@@ -20,8 +20,8 @@ The tests verify:
   8.  card_product_share is the only new column added to base features
   9.  Results JSON schema contains all required keys
   10. Production lgbm_v1 artifact path is unchanged
-  11. Phase 17 model saved separately, never overwrites lgbm_v1
-  12. Chronological split boundaries reuse Phase 14 constants
+  11. Held-out model saved separately, never overwrites lgbm_v1
+  12. Chronological split boundaries reuse the original constants
   13. Cost model parameters match documented assumptions
   14. No label (is_fraud) used during feature construction
   15. Integration: full pipeline runs on real data without error
@@ -338,19 +338,19 @@ class TestFeatureSetContract:
 class TestModelArtifactPaths:
 
     def test_frozen_production_model_path_unchanged(self):
-        """The frozen lgbm_v1 path must not be modified by Phase 17."""
+        """The frozen lgbm_v1 path must not be modified by the held-out run."""
         expected_suffix = os.path.join("ml", "models", "candidate_lgbm_v1.pkl")
         assert FROZEN_MODEL_PATH.endswith(expected_suffix) or \
                FROZEN_MODEL_PATH.replace("\\", "/").endswith(
                    expected_suffix.replace("\\", "/")), \
             f"FROZEN_MODEL_PATH changed: {FROZEN_MODEL_PATH}"
 
-    def test_phase17_model_path_is_separate_from_lgbm_v1(self):
-        """Phase 17 model must be stored in a different path than lgbm_v1."""
+    def test_heldout_model_path_is_separate_from_lgbm_v1(self):
+        """Held-out model must be stored in a different path than lgbm_v1."""
         assert MODEL_PATH != FROZEN_MODEL_PATH, \
-            "Phase 17 model path must not be the same as the frozen lgbm_v1 path"
-        assert "phase17" in os.path.basename(MODEL_PATH).lower(), \
-            f"Phase 17 model filename should contain 'phase17': {MODEL_PATH}"
+            "Held-out model path must not be the same as the frozen lgbm_v1 path"
+        assert "heldout" in os.path.basename(MODEL_PATH).lower(), \
+            f"Held-out model filename should contain 'heldout': {MODEL_PATH}"
 
     def test_results_path_is_in_external_results_dir(self):
         expected_dir = os.path.join("ml", "external", "ieee", "results")
@@ -365,22 +365,22 @@ class TestModelArtifactPaths:
 
 
 # ---------------------------------------------------------------------------
-# 7. Split boundary constants (Phase 14 reuse)
+# 7. Split boundary constants (reused)
 # ---------------------------------------------------------------------------
 
 class TestSplitBoundaries:
 
-    def test_train_boundary_matches_phase14(self):
+    def test_train_boundary_matches_original(self):
         assert TRAIN_BOUNDARY == 9_614_666
 
-    def test_val_boundary_matches_phase14(self):
+    def test_val_boundary_matches_original(self):
         assert VAL_BOUNDARY == 12_192_853
 
     def test_train_boundary_less_than_val_boundary(self):
         assert TRAIN_BOUNDARY < VAL_BOUNDARY
 
     def test_boundaries_imported_from_ieee_split(self):
-        """Confirm Phase 17 reuses Phase 14 split boundaries, not local copies."""
+        """Confirm the held-out run reuses the original split boundaries, not local copies."""
         from ml.external.ieee.ieee_split import (
             TRAIN_BOUNDARY as P14_TRAIN,
             VAL_BOUNDARY   as P14_VAL,
@@ -415,7 +415,7 @@ class TestResultsSchema:
     @pytest.fixture
     def results(self):
         if not os.path.exists(RESULTS_PATH):
-            pytest.skip("Phase 17 results JSON not yet generated — run heldout_validation.py first")
+            pytest.skip("Held-out results JSON not yet generated — run heldout_validation.py first")
         with open(RESULTS_PATH) as f:
             return json.load(f)
 
@@ -492,17 +492,17 @@ class TestIntegrationFullPipeline:
     @_requires_data
     @_integration
     def test_pipeline_completes_without_error(self, tmp_path):
-        """Full Phase 17 pipeline runs end-to-end and produces valid results."""
+        """Full Held-out pipeline runs end-to-end and produces valid results."""
         import ml.external.ieee.heldout_validation as rv
         original_results = rv.RESULTS_PATH
         original_model   = rv.MODEL_PATH
         # Redirect outputs to tmp_path so we don't overwrite real results
-        rv.RESULTS_PATH = str(tmp_path / "phase17_test_results.json")
-        rv.MODEL_PATH   = str(tmp_path / "phase17_test_model.pkl")
+        rv.RESULTS_PATH = str(tmp_path / "heldout_test_results.json")
+        rv.MODEL_PATH   = str(tmp_path / "heldout_test_model.pkl")
         try:
-            results = rv.run_phase17(verbose=False)
+            results = rv.run_heldout(verbose=False)
             # Basic sanity on returned dict
-            assert results["experiment"] == "phase17_heldout_validation"
+            assert results["experiment"] == "heldout_heldout_validation"
             assert results["model"]["production_model_untouched"] is True
             tr = results["test_results"]
             assert tr["roc_auc"] > 0.5, "ROC-AUC must be above random"

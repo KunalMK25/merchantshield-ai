@@ -186,7 +186,7 @@ class ModelRegistry:
         self._event("hero_recommended", **{k: rec[k] for k in ("run_id", "model_name", "action", "reason")})
 
     def approve(self, approved_by):
-        """A named person accepts the pending recommendation. This is the only way the daily hero starts serving."""
+        """A named person accepts the pending recommendation (not needed where `auto_serve` is on)."""
         name = (approved_by or "").strip()
         if len(name) < 2:
             raise RegistryError("Approval needs the name of the person approving.")

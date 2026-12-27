@@ -1,4 +1,4 @@
-"""Phase 5 tests: drift statistics (PSI, KS) and the drift report."""
+"""Tests: drift statistics (PSI, KS) and the drift report."""
 
 import os
 

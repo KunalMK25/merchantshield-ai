@@ -3,7 +3,7 @@
 # Install with: pip install -r requirements.txt
 # (If pip complains about an externally-managed environment, add --break-system-packages.)
 
-# --- ML / data pipeline (Phases 1-7) ---
+# --- ML / data pipeline ---
 numpy==2.4.4
 pandas==3.0.2
 scikit-learn==1.8.0
@@ -13,16 +13,16 @@ joblib==1.5.3
 matplotlib==3.10.8
 scipy==1.17.1
 
-# --- Backend API (Phase 8) ---
+# --- Backend API ---
 fastapi==0.141.1
 uvicorn==0.52.4
 pydantic==2.13.4
 SQLAlchemy==2.0.52
 
-# --- Model contest candidates (Phase 3) ---
+# --- Model contest candidates ---
 xgboost==3.4.1
 catboost==1.2.10
 
-# --- Testing (all phases) ---
+# --- Testing ---
 pytest==9.1.1
 httpx==0.28.1
