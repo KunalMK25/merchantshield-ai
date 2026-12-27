@@ -14,6 +14,8 @@ Merchant Shield AI scores every payment from 0 to 100, says why, names the attac
 whether to allow, check or stop it. Every midnight a new day of payments arrives, five models learn from it and compete,
 and the best one, the day's **hero model**, scores payments from then on.
 
+**Live site:** <https://merchantshield-ai.onrender.com> (it sleeps when unused, so the first visit takes about a minute)
+
 > All payments in the system are simulated. It recommends actions and never touches real money or accounts.
 
 ## Contents
@@ -316,15 +318,17 @@ the results so far, adds every missing day, retrains, and saves the new results 
 [nightly release](https://github.com/KunalMK25/merchantshield-ai/releases/tag/nightly). If GitHub skips a night, the next
 run fills the gap. To start one by hand: **Actions → Nightly retraining → Run workflow**.
 
-**Website, on Render.**
+**Website, on Render:** <https://merchantshield-ai.onrender.com>
+
+It updates itself on every push to this repository. To host your own copy:
 
 1. Sign in to [render.com](https://render.com) with GitHub.
 2. Choose **New → Blueprint** and pick this repository. [render.yaml](render.yaml) has all the settings.
 3. Wait for the first build, then open the address Render shows.
 
 The free website sleeps after about 15 minutes without visitors. The next visit wakes it, which takes a minute or so, and
-it loads the newest nightly results as it starts. Analyst actions made on it are lost when it restarts. They need the
-token that Render creates, `MS_ANALYST_TOKEN`, under **Environment**.
+it loads the newest nightly results as it starts. Analyst actions made on it are lost when it restarts. If
+`MS_ANALYST_TOKEN` is set under **Environment**, those actions need that token; the blueprint creates one.
 
 ## Project structure
 

@@ -107,5 +107,10 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # --host 0.0.0.0 is required inside Docker so the port is reachable from the
 # host via the -p 8000:8000 mapping; 127.0.0.1 would only be accessible inside
 # the container.
-# With MS_SNAPSHOT_URL set, the newest nightly results are loaded first; if that fails the baked-in ones are used.
+# A hosted copy shows the results of the nightly job on GitHub and does not retrain by itself (free hosts have too
+# little memory). docker-compose.yml turns this around for a copy on your own computer.
+ENV MS_SNAPSHOT_URL=https://github.com/KunalMK25/merchantshield-ai/releases/download/nightly/blend.tar.gz \
+    MS_RETRAIN_INTERVAL_HOURS=0
+
+# The newest nightly results are loaded first; if that fails the baked-in ones are used.
 CMD ["sh", "-c", "if [ -n \"$MS_SNAPSHOT_URL\" ]; then python -m ml.retrain.snapshot fetch \"$MS_SNAPSHOT_URL\" || echo 'Nightly results unavailable, using the built-in ones'; fi; exec python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

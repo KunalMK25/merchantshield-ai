@@ -79,7 +79,7 @@ jobs:
         run: docker build -t merchantshield-ai .
 
       - name: Start the container with an analyst token
-        run: docker run -d --name ms -p 8000:8000 -e MS_ANALYST_TOKEN=ci-secret merchantshield-ai
+        run: docker run -d --name ms -p 8000:8000 -e MS_SNAPSHOT_URL= -e MS_ANALYST_TOKEN=ci-secret merchantshield-ai
 
       - name: Wait for the API
         run: |

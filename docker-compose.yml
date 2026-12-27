@@ -33,6 +33,7 @@ services:
     environment:
       # Retrain automatically every N hours (0 disables). Needs the single worker this image runs.
       MS_RETRAIN_INTERVAL_HOURS: ${MS_RETRAIN_INTERVAL_HOURS:-24}
+      MS_SNAPSHOT_URL: ${MS_SNAPSHOT_URL:-}      # empty: keep the results made on this computer
       # Optional shared secret for analyst actions (hold / dismiss / release / close).
       # Leave empty for the open demo; set it before exposing the app anywhere.
       MS_ANALYST_TOKEN: ${MS_ANALYST_TOKEN:-}

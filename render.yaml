@@ -19,7 +19,5 @@ services:
         value: "8000"
       - key: MS_RETRAIN_INTERVAL_HOURS
         value: "0"
-      - key: MS_SNAPSHOT_URL
-        value: https://github.com/KunalMK25/merchantshield-ai/releases/download/nightly/blend.tar.gz
       - key: MS_ANALYST_TOKEN
         generateValue: true
