@@ -6,7 +6,7 @@ const NAV = [["live", "Live"], ["evaluate", "Score a payment"], ["hero", "Daily 
 export default function TopBar({ view, onNavigate, theme, onToggleTheme, status, alertCount = 0, waiting = 0 }) {
   const nav = useRef(null);
   // On a phone the tabs scroll sideways, so bring the open one into view
-  useEffect(() => { const n = nav.current, on = n.querySelector(".active"); if (on) n.scrollLeft = on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; }, [view]);
+  useEffect(() => { const n = nav.current, on = n.querySelector(".active"); if (on) n.scrollLeft = on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; }, [view, alertCount, waiting]);      // the counts make the tabs wider
   return (
     <header className="topbar">
       <div className="brand-name">Merchant Shield AI</div>
