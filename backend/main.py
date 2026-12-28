@@ -91,11 +91,12 @@ async def lifespan(app: FastAPI):
         logger.info("Automatic retraining " + ("at midnight" if settings.RETRAIN_AT_MIDNIGHT
                                                else f"every {settings.RETRAIN_INTERVAL_HOURS:g} h"))
 
-    stop_following = None
+    stop_following, app.state.snapshot_check = None, {}
     if settings.SNAPSHOT_URL and settings.SNAPSHOT_CHECK_MINUTES > 0 and settings.WORKSPACE:
         from ml.datasets.workspace import Workspace
         from ml.retrain.snapshot import follow
-        stop_following = follow(settings.SNAPSHOT_URL, Workspace(settings.WORKSPACE), settings.SNAPSHOT_CHECK_MINUTES * 60)
+        stop_following = follow(settings.SNAPSHOT_URL, Workspace(settings.WORKSPACE), settings.SNAPSHOT_CHECK_MINUTES * 60,
+                                app.state.snapshot_check)
         logger.info(f"Checking for newer nightly results every {settings.SNAPSHOT_CHECK_MINUTES:g} min")
 
     yield

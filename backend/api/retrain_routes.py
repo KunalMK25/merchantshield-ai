@@ -42,6 +42,7 @@ def status(request: Request):
             pass
     return {
         "scheduler": scheduler.status() if scheduler else {"enabled": False},
+        "nightly_results": getattr(request.app.state, "snapshot_check", None) or None,     # a hosted copy only
         "last_run": runs[-1] if runs else None,
         "next_simulated_day": next_day,
     }

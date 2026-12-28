@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 
 from ml.datasets.workspace import Workspace
@@ -59,8 +60,11 @@ def _download(source: str, target: Path, attempts: int, wait: float, known: str 
                     return False
                 with open(target, "wb") as f:
                     shutil.copyfileobj(r, f)
+                size = r.headers.get("Content-Length")
+                if size and target.stat().st_size != int(size):
+                    raise OSError("The download broke off")
             return tag
-        except OSError:
+        except (OSError, HTTPException):
             if not left:
                 raise
             time.sleep(wait)      # the file is briefly missing while the nightly job replaces it
@@ -84,7 +88,7 @@ def fetch(source: str, ws: Workspace, attempts: int = 3, wait: float = 5, known:
         if tag:
             (fresh / TAG_FILE).write_text(tag)
         if ws.path.exists():
-            ws.path.rename(Path(tmp) / "old")
+            shutil.move(ws.path, Path(tmp) / "old")      # copies if the folder came with a Docker image and cannot be renamed
         fresh.rename(ws.path)
     return True
 
@@ -94,16 +98,24 @@ def fetch_if_newer(source: str, ws: Workspace) -> bool:
     return fetch(source, ws, known=tag.read_text() if tag.exists() else None)
 
 
-def follow(source: str, ws: Workspace, every: float):
-    """Look for newer results every `every` seconds, in the background. Returns a function that stops it."""
+def follow(source: str, ws: Workspace, every: float, report: dict):
+    """
+    Look for newer results every `every` seconds, in the background. Returns a function that stops it.
+    `report` is kept up to date with when it last looked, when it last loaded something and what went wrong.
+    """
     stop = threading.Event()
+    report.update(checked_at=None, loaded_at=None, error=None)
 
     def loop():
         while not stop.wait(every):
+            now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             try:
                 if fetch_if_newer(source, ws):
+                    report["loaded_at"] = now
                     logger.info("Newer nightly results loaded")
+                report.update(checked_at=now, error=None)
             except Exception as e:      # the current results stay in place; the next check tries again
+                report.update(checked_at=now, error=type(e).__name__)
                 logger.warning(f"Could not check for newer nightly results: {e}")
 
     threading.Thread(target=loop, name="snapshot-follower", daemon=True).start()

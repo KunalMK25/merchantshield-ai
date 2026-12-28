@@ -120,5 +120,5 @@ jobs:
 
       - name: Container logs
         if: always()
-        run: docker logs ms | tail -30
+        run: for c in ms ms2 ms3; do echo "== $c"; docker logs $c 2>&1 | tail -30 || true; done
 

@@ -1,11 +1,14 @@
 """The nightly results travel as one file from the job to the hosted website."""
 
+import errno
 import json
+import os
 import tarfile
 import threading
 import time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -83,7 +86,13 @@ def release(ws, tmp_path):
     folder = tmp_path / "release"
     folder.mkdir()
 
+    cuts = []      # one entry per download that should break off halfway
+
     class Handler(SimpleHTTPRequestHandler):
+        def copyfile(self, source, outputfile):
+            data = source.read()
+            outputfile.write(data[:len(data) // 2] if cuts and cuts.pop() else data)
+
         def end_headers(self):
             self.send_header("ETag", f'"{(folder / "blend.tar.gz").stat().st_mtime_ns}"')
             super().end_headers()
@@ -99,7 +108,7 @@ def release(ws, tmp_path):
         snapshot.pack(ws, folder / "blend.tar.gz")
 
     publish([1])
-    yield SimpleNamespace(url=f"http://127.0.0.1:{server.server_port}/blend.tar.gz", publish=publish)
+    yield SimpleNamespace(url=f"http://127.0.0.1:{server.server_port}/blend.tar.gz", publish=publish, cuts=cuts)
     server.shutdown()
 
 
@@ -133,10 +142,41 @@ def test_a_running_site_picks_up_a_new_night_and_survives_a_failed_check(release
 
     monkeypatch.setattr(snapshot, "fetch_if_newer", flaky)
     release.publish([1, 2])
-    stop = snapshot.follow(release.url, site, every=0.05)
+    seen = {}
+    stop = snapshot.follow(release.url, site, every=0.05, report=seen)
     for _ in range(100):
         if (site.data_dir / "live.json").exists() and "2" in (site.data_dir / "live.json").read_text():
             break
         time.sleep(0.05)
+    for _ in range(100):
+        if seen.get("loaded_at"):
+            break
+        time.sleep(0.05)
     stop()
+    assert seen["loaded_at"] and seen["checked_at"] and seen["error"] is None
     assert len(calls) > 1 and (site.data_dir / "live.json").read_text() == '{"payments": [1, 2]}'
+
+
+def test_a_download_that_breaks_off_is_tried_again(release, tmp_path):
+    site = Workspace("blend", tmp_path / "site")
+    release.cuts.append(True)
+    snapshot.fetch(release.url, site, wait=0)
+    assert (site.data_dir / "live.json").read_text() == '{"payments": [1]}'
+
+
+def test_results_that_are_part_of_a_docker_image_can_be_replaced(ws, tmp_path, monkeypatch):
+    site = Workspace("blend", tmp_path / "site")
+    snapshot.fetch(str(snapshot.pack(ws, tmp_path / "1.tar.gz")), site)
+    (ws.data_dir / "live.json").write_text('{"payments": [2]}')
+    newer = snapshot.pack(ws, tmp_path / "2.tar.gz")
+    real = os.rename
+
+    def rename(src, dst, **kw):      # some hosts refuse to rename a folder that came with the image
+        if Path(src) == site.path:
+            raise OSError(errno.EXDEV, "Invalid cross-device link")
+        return real(src, dst, **kw)
+
+    monkeypatch.setattr(os, "rename", rename)
+    snapshot.fetch(str(newer), site)
+    assert (site.data_dir / "live.json").read_text() == '{"payments": [2]}'
+    assert [p.name for p in site.path.parent.iterdir()] == ["blend"]
