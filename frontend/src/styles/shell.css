@@ -141,8 +141,8 @@
   .nav { order: 3; width: 100%; margin: 0 -12px; }
   .nav-item { min-height: 44px; }
   .main-col { padding: 24px 16px 48px; } .foot-note { padding: 0 16px 24px; }
-  .live-stage { height: 680px; } .live-top strong { font-size: 19px; } .live-top { font-size: 12px; }
-.live-tally { top: calc((100% - 150px) * .54); font-size: 10px; } .live-tally .tone-ok b { font-size: 22px; } .live-tally b { font-size: 13px; } .live-tally span + span { margin: 4px 3px 0; }
+  .live-stage { height: 732px; } .live-top strong { font-size: 19px; } .live-top { font-size: 12px; }
+  .live-tally { top: calc((100% - 202px) * .54); font-size: 10px; } .live-tally .tone-ok b { font-size: 22px; } .live-tally b { font-size: 13px; } .live-tally span + span { margin: 4px 3px 0; }
   .live-keys { left: 12px; right: 12px; top: auto; bottom: 156px; } .live-keys button { flex: 1; padding: 0 4px; font-size: 13px; line-height: 1.1; }
   .pay-list { padding: 20px 16px 40px; } .tone-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .tone-key { padding: 10px 14px; } .tone-key strong { font-size: 24px; }
   .pay-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pay-filters .find { grid-column: 1 / -1; } .pay-filters .field-input, .pay-filters .field-select { font-size: 16px; }

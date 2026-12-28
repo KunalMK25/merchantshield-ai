@@ -41,6 +41,10 @@ ANALYST_TOKEN = os.environ.get("MS_ANALYST_TOKEN") or None
 RETRAIN_INTERVAL_HOURS = float(os.environ.get("MS_RETRAIN_INTERVAL_HOURS", "0") or 0)
 RETRAIN_AT_MIDNIGHT = WORKSPACE is not None and not os.environ.get("MS_RETRAIN_INTERVAL_HOURS")
 
+# Address of the nightly results. While the app runs it looks there for newer ones (0 minutes switches that off).
+SNAPSHOT_URL = os.environ.get("MS_SNAPSHOT_URL") or None
+SNAPSHOT_CHECK_MINUTES = float(os.environ.get("MS_SNAPSHOT_CHECK_MINUTES", "10") or 0)
+
 AUDIT_DB_DIR = os.path.join(PROJECT_ROOT, "backend", "data")
 AUDIT_DB_PATH = os.path.join(AUDIT_DB_DIR, "audit.db")
 AUDIT_DB_URL = f"sqlite:///{AUDIT_DB_PATH}"

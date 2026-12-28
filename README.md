@@ -313,7 +313,8 @@ Settings, all optional, are described in [.env.example](.env.example).
 
 Both parts run on free plans.
 
-**Nightly run, on GitHub.** [nightly.yml](.github/workflows/nightly.yml) starts a little after midnight in India. It loads
+**Nightly run, on GitHub.** [nightly.yml](.github/workflows/nightly.yml) is set for a little after midnight in India,
+though GitHub can start it a few hours late. It adds the day that just ended, so on Monday the newest day is Sunday. It loads
 the results so far, adds every missing day, retrains, and saves the new results in the
 [nightly release](https://github.com/KunalMK25/merchantshield-ai/releases/tag/nightly). If GitHub skips a night, the next
 run fills the gap. To start one by hand: **Actions → Nightly retraining → Run workflow**.
@@ -327,7 +328,8 @@ It updates itself on every push to this repository. To host your own copy:
 3. Wait for the first build, then open the address Render shows.
 
 The free website sleeps after about 15 minutes without visitors. The next visit wakes it, which takes a minute or so, and
-it loads the newest nightly results as it starts. Analyst actions made on it are lost when it restarts. If
+it loads the newest nightly results as it starts. While it is awake it looks for newer ones every 10 minutes. Analyst
+actions made on it are lost when it restarts or loads a new night. If
 `MS_ANALYST_TOKEN` is set under **Environment**, those actions need that token; the blueprint creates one.
 
 ## Project structure
@@ -382,7 +384,7 @@ python ml/data/generate_synthetic.py && python ml/features/build_features.py    
 pytest
 ```
 
-573 tests pass, and 16 more need the IEEE-CIS files and are skipped without them. They cover the signals (including that none looks into the future), the contest, the
+576 tests pass, and 16 more need the IEEE-CIS files and are skipped without them. They cover the signals (including that none looks into the future), the contest, the
 decision policy and its limits, explanations, attack rules, drift, alerts, the nightly run and every API endpoint. GitHub
 runs them on every push, and also builds the Docker image and checks that the website starts from it.
 

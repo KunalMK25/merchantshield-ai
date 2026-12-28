@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { MotionConfig, motion } from "motion/react";
 import { api, ApiError } from "./api/client";
 import TransactionForm from "./components/TransactionForm";
@@ -87,10 +87,28 @@ export default function App() {
     return () => clearInterval(t);
   }, [loadAlertCount]);
 
+  // A tab left open moves on to a new night by itself: a new edition loads Live and Daily hero afresh.
+  // It waits while a payment is open, so nothing disappears under the reader.
+  const [edition, setEdition] = useState(0);
+  const latestRun = useRef(null);
+  useEffect(() => {
+    if (place.payment) return undefined;
+    const check = async () => {
+      try {
+        const id = (await api.getRetrainStatus()).last_run?.job_id;
+        if (id && latestRun.current && id !== latestRun.current) setEdition((n) => n + 1);
+        if (id) latestRun.current = id;
+      } catch { /* the next check tries again */ }
+    };
+    check();
+    const t = setInterval(check, 5 * 60_000);
+    return () => clearInterval(t);
+  }, [place.payment]);
+
   useEffect(() => {
     loadHealth();
-    loadModelInfo();      // again on every page, since the hero can change overnight
-  }, [loadHealth, loadModelInfo, view]);
+    loadModelInfo();      // again on every page and every night, since the hero can change
+  }, [loadHealth, loadModelInfo, view, edition]);
 
   async function handleEvaluate(payload) {
     setEvaluateLoading(true);
@@ -154,9 +172,9 @@ export default function App() {
     <div className="app-shell">
       <TopBar view={view} onNavigate={navigate} theme={theme} onToggleTheme={toggle} status={status} alertCount={alertCount} />
 
-      {view === "live" ? <main><LivePage openId={place.payment} onOpen={openPayment} /></main> : (
+      {view === "live" ? <main><LivePage key={edition} openId={place.payment} onOpen={openPayment} /></main> : (
       <motion.main key={view} className="main-col" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-        {view === "hero" && <HeroPage theme={theme} />}
+        {view === "hero" && <HeroPage key={edition} theme={theme} />}
         {view === "info" && <InfoPage section={place.section} onSection={openSection} alertCount={alertCount} onAlertsChanged={loadAlertCount} />}
         {view === "evaluate" && (
           <>

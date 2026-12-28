@@ -2,6 +2,11 @@
 
 import json
 import tarfile
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 
 import pytest
 
@@ -70,3 +75,68 @@ def test_a_failed_fetch_leaves_the_site_as_it_was(ws, tmp_path, bad):
     with pytest.raises((OSError, ValueError, tarfile.TarError)):
         snapshot.fetch(source, ws, attempts=2, wait=0)
     assert (ws.data_dir / "live.json").read_text() == '{"payments": [1]}'
+
+
+@pytest.fixture()
+def release(ws, tmp_path):
+    """A web address holding the packed results, tagged like GitHub's; publish() puts up a newer file."""
+    folder = tmp_path / "release"
+    folder.mkdir()
+
+    class Handler(SimpleHTTPRequestHandler):
+        def end_headers(self):
+            self.send_header("ETag", f'"{(folder / "blend.tar.gz").stat().st_mtime_ns}"')
+            super().end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(folder)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def publish(payments):
+        (ws.data_dir / "live.json").write_text(json.dumps({"payments": payments}))
+        snapshot.pack(ws, folder / "blend.tar.gz")
+
+    publish([1])
+    yield SimpleNamespace(url=f"http://127.0.0.1:{server.server_port}/blend.tar.gz", publish=publish)
+    server.shutdown()
+
+
+def test_only_newer_results_are_loaded(release, tmp_path):
+    site = Workspace("blend", tmp_path / "site")
+    assert snapshot.fetch_if_newer(release.url, site) is True         # nothing loaded yet
+    (site.data_dir / "mark").write_text("")
+    assert snapshot.fetch_if_newer(release.url, site) is False
+    assert (site.data_dir / "mark").exists()
+    release.publish([2])
+    assert snapshot.fetch_if_newer(release.url, site) is True
+    assert (site.data_dir / "live.json").read_text() == '{"payments": [2]}'
+
+
+def test_results_loaded_at_the_start_are_not_loaded_again(release, tmp_path):
+    site = Workspace("blend", tmp_path / "site")
+    snapshot.fetch(release.url, site)
+    assert snapshot.fetch_if_newer(release.url, site) is False
+
+
+def test_a_running_site_picks_up_a_new_night_and_survives_a_failed_check(release, tmp_path, monkeypatch):
+    site = Workspace("blend", tmp_path / "site")
+    snapshot.fetch(release.url, site)
+    real, calls = snapshot.fetch_if_newer, []
+
+    def flaky(*args):
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("GitHub is down")
+        return real(*args)
+
+    monkeypatch.setattr(snapshot, "fetch_if_newer", flaky)
+    release.publish([1, 2])
+    stop = snapshot.follow(release.url, site, every=0.05)
+    for _ in range(100):
+        if (site.data_dir / "live.json").exists() and "2" in (site.data_dir / "live.json").read_text():
+            break
+        time.sleep(0.05)
+    stop()
+    assert len(calls) > 1 and (site.data_dir / "live.json").read_text() == '{"payments": [1, 2]}'

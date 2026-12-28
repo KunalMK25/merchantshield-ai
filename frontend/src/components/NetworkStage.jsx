@@ -66,8 +66,9 @@ export default function NetworkStage({ payments, shown, playing, perSecond, jump
       last = now; clock += dt;
       const key = `${w}x${h}:${list.length}:${list[0]?.id}`;
       if (key !== boardKey) {
-        const strip = w < 760 ? 150 : 176;
-        board = buildBoard(w, h - strip, list); day = buildDay(w, h - strip + 18, h - 26, list); tones = list.map(toneOf);
+        // Up to 860px the replay buttons get a row of their own between the board and the day (.live-keys in shell.css)
+        const [strip, keys] = w <= 860 ? [150, 52] : [176, 0];
+        board = buildBoard(w, h - strip - keys, list); day = buildDay(w, h - strip + 18, h - 26, list); tones = list.map(toneOf);
         web = new Path2D(); crowd = new Path2D(); byTone = { ok: [], mid: [], bad: [] };
         board.hubs.forEach((hub) => hub.dots.forEach(([x, y]) => { web.moveTo(hub.x, hub.y); web.lineTo(x, y); crowd.moveTo(x + 1, y); crowd.arc(x, y, board.narrow ? 0.8 : 1.1, 0, TAU); }));
         tones.forEach((t, i) => byTone[t].push(i));
