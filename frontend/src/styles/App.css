@@ -535,6 +535,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
 }
 .contribution-bar-fill.increase { background: var(--risk-high); left: 50%; }
 .contribution-bar-fill.decrease { background: var(--risk-low);  right: 50%; }
+.contribution-bar-fill.calm { background: var(--border-strong); }
 .contribution-bar-midline {
   position: absolute;
   left: 50%; top: 0; bottom: 0;

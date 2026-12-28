@@ -10,6 +10,7 @@ import { modelName, percent } from "./utils/names";
 import InfoPage from "./components/InfoPage";
 import LivePage from "./components/LivePage";
 import HeroPage from "./components/HeroPage";
+import ReviewPage from "./components/ReviewPage";
 import StatCard from "./components/StatCard";
 import { useTheme } from "./hooks/useTheme";
 import { setCurrency } from "./utils/currency";
@@ -20,12 +21,12 @@ import "./styles/shell.css";
 const SECTIONS = ["attacks", "drift", "alerts", "records"];
 
 // Each page has its own URL, so refresh, back and shared links land on the same place:
-// #/live, #/live/<payment>, #/evaluate, #/hero, #/info/<section>
+// #/live, #/live/<payment>, #/evaluate, #/hero, #/info/<section>, #/review
 function placeFromHash() {
   const [view, rest] = window.location.hash.replace(/^#\/?/, "").split("/");
   if (view === "info") return { view, section: SECTIONS.includes(rest) ? rest : "attacks" };
   if (SECTIONS.includes(view)) return { view: "info", section: view };        // links from before the pages were joined
-  if (view === "evaluate" || view === "hero") return { view };
+  if (["evaluate", "hero", "review"].includes(view)) return { view };
   return { view: "live", payment: view === "live" && rest ? decodeURIComponent(rest) : null };
 }
 
@@ -81,13 +82,22 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    loadAlertCount();
-    const t = setInterval(loadAlertCount, 30000);
-    return () => clearInterval(t);
-  }, [loadAlertCount]);
+  const [reviews, setReviews] = useState({ waiting: 0, byPayment: {} });
+  const loadReviews = useCallback(async () => {
+    try {
+      const { waiting, reviews: made } = await api.getReviews();
+      setReviews({ waiting, byPayment: Object.fromEntries(made.map((r) => [r.payment_id, r])) });
+    } catch { /* the last known decisions stay on screen */ }
+  }, []);
 
-  // A tab left open moves on to a new night by itself: a new edition loads Live and Daily hero afresh.
+  useEffect(() => {
+    const load = () => { loadAlertCount(); loadReviews(); };
+    load();
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
+  }, [loadAlertCount, loadReviews]);
+
+  // A tab left open moves on to a new night by itself: a new edition loads Live, Daily hero and Human review afresh.
   // It waits while a payment is open, so nothing disappears under the reader.
   const [edition, setEdition] = useState(0);
   const latestRun = useRef(null);
@@ -170,11 +180,12 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="app-shell">
-      <TopBar view={view} onNavigate={navigate} theme={theme} onToggleTheme={toggle} status={status} alertCount={alertCount} />
+      <TopBar view={view} onNavigate={navigate} theme={theme} onToggleTheme={toggle} status={status} alertCount={alertCount} waiting={reviews.waiting} />
 
-      {view === "live" ? <main><LivePage key={edition} openId={place.payment} onOpen={openPayment} /></main> : (
+      {view === "live" ? <main><LivePage key={edition} openId={place.payment} onOpen={openPayment} reviews={reviews.byPayment} onReviewed={loadReviews} /></main> : (
       <motion.main key={view} className="main-col" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
         {view === "hero" && <HeroPage key={edition} theme={theme} />}
+        {view === "review" && <ReviewPage key={edition} reviews={reviews.byPayment} onReviewed={loadReviews} />}
         {view === "info" && <InfoPage section={place.section} onSection={openSection} alertCount={alertCount} onAlertsChanged={loadAlertCount} />}
         {view === "evaluate" && (
           <>
@@ -199,6 +210,7 @@ export default function App() {
                   explanation={explanation}
                   isLoading={evaluateLoading}
                   payload={currentPayload}
+                  calm={result?.action === "ALLOW"}
                 />
               </div>
             </div>

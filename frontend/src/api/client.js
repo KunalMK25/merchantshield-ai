@@ -1,3 +1,5 @@
+import { analystToken } from "../utils/analyst";
+
 // API client for MerchantShield AI.
 //
 // DECOUPLING RULE: this file (and everything downstream of it) only ever speaks
@@ -48,15 +50,10 @@ async function request(path, options = {}) {
 
 // Analyst identity lives in this browser only. The token is sent only with actions that change
 // something, and only if the person typed one in.
-const ANALYST_TOKEN_KEY = "ms-analyst-token";
-function analystHeaders() {
-  try {
-    const t = window.localStorage.getItem(ANALYST_TOKEN_KEY);
-    return t ? { "X-Analyst-Token": t } : {};
-  } catch {
-    return {};
-  }
-}
+const analystHeaders = () => {
+  const token = analystToken.get();
+  return token ? { "X-Analyst-Token": token } : {};
+};
 const act = (path, body) =>
   request(path, { method: "POST", headers: analystHeaders(), body: JSON.stringify(body) });
 
@@ -107,6 +104,10 @@ export const api = {
   getCaseAlert: (id) => request(`/cases/alerts/${id}`),
 
   getCaseAccounts: (status) => request(`/cases/accounts${status ? `?status=${status}` : ""}`),
+
+  getReviews: () => request("/cases/reviews"),
+
+  reviewPayment: (id, body) => act(`/cases/payments/${encodeURIComponent(id)}/review`, body),
 
   getCaseEvents: (limit = 40) => request(`/cases/events?limit=${limit}`),
 

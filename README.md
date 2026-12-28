@@ -79,7 +79,7 @@ Merchant Shield AI joins these ideas in one open system:
 - Give a reason for every score.
 - Retrain, compare and update the model every day with no one present.
 - Show everything in a dashboard that someone without a technical background can follow.
-- Keep a person in charge: the system recommends, an analyst decides.
+- Keep a person in charge: the system recommends, a person has the final say.
 
 ## Features
 
@@ -87,7 +87,10 @@ Merchant Shield AI joins these ideas in one open system:
 yellow is in between, red is stopped.
 
 **Payment story.** Opening a payment plays a short animation of what happened, then shows its score, attack checks, what
-was unusual, account alerts and record.
+was unusual, account alerts and record. Red appears only on a payment that was stopped.
+
+**Human review.** Every yellow and red payment waits here for a person, riskiest first. They open it, look at the evidence
+and approve it, deny it or keep investigating. Each decision is kept with a name, a time and an optional note.
 
 **Attack detection.** Five attacks, each with its own rule:
 
@@ -115,10 +118,11 @@ simulated, and each is recorded with a name and time.
 
 | | |
 |---|---|
-| ![Man in the middle](docs/screenshots/man-in-the-middle.png) **A man-in-the-middle attack, stopped.** The amount was changed on the way. | ![Unlike the customer](docs/screenshots/unlike-customer.png) **Not an attack, but unlike this customer.** Ten payments in a day, eight of them failed. |
+| ![Man in the middle](docs/screenshots/man-in-the-middle.png) **A man-in-the-middle attack, stopped.** The amount was changed on the way. | ![Unlike the customer](docs/screenshots/unlike-customer.png) **Not an attack, but unlike this customer.** A device and a region never seen before. |
 | ![Daily hero](docs/screenshots/hero.png) **Daily hero.** The night's winner, two days compared, and the contest. | ![Score a payment](docs/screenshots/score.png) **Score a payment.** A new device in a new region needs a check. |
 | ![Stopped payments](docs/screenshots/payments.png) **All payments.** Filtered to the ones that were stopped. | ![Attacks](docs/screenshots/attacks.png) **Attacks.** How each one works, and how many were caught. |
 | ![Drift](docs/screenshots/drift.png) **Drift.** How far the day moved, and which accounts look unusual. | ![Alerts](docs/screenshots/alerts.png) **Alerts.** The queue an analyst works through. |
+| ![Human review](docs/screenshots/human-review.png) **Human review.** The payments waiting for a person. | ![Decision](docs/screenshots/decision.png) **The final say.** The evidence, and a person's decision on it. |
 
 ## Architecture
 
@@ -159,7 +163,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     GA[GitHub Actions<br/>every midnight, India time] -- new results --> RL[(Release file:<br/>nightly)]
-    RL -- loaded at start --> SITE[Website: FastAPI and React<br/>in one Docker container]
+    RL -- loaded within minutes --> SITE[Website: FastAPI and React<br/>in one Docker container]
     SITE --> U[Browser]
 ```
 
@@ -373,6 +377,7 @@ Interactive documentation is at `/docs` while the app runs.
 | `GET /registry/champion`, `/registry/runs`, `/registry/events` | Model in use, contests, changes |
 | `GET /retrain/status`, `/retrain/log`, `/retrain/comparison` | Nightly runs, and yesterday against today |
 | `GET /monitoring/drift/latest`, `/monitoring/anomalies/latest` | Drift and unusual accounts |
+| `GET /cases/reviews`, `POST /cases/payments/{id}/review` | People's decisions on held-back payments |
 | `GET /cases/alerts`, `POST /cases/alerts/{id}/hold` and `/dismiss` | Alerts, and decisions on them |
 | `POST /cases/accounts/{id}/release` and `/close` | Decisions on held accounts |
 | `GET /audit-log`, `GET /model/info`, `GET /health` | Records, model details, status |
@@ -384,7 +389,7 @@ python ml/data/generate_synthetic.py && python ml/features/build_features.py    
 pytest
 ```
 
-578 tests pass, and 16 more need the IEEE-CIS files and are skipped without them. They cover the signals (including that none looks into the future), the contest, the
+587 tests pass, and 16 more need the IEEE-CIS files and are skipped without them. They cover the signals (including that none looks into the future), the contest, the
 decision policy and its limits, explanations, attack rules, drift, alerts, the nightly run and every API endpoint. GitHub
 runs them on every push, and also builds the Docker image and checks that the website starts from it.
 

@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import ErrorBanner from "./ErrorBanner";
+import { analystName, analystToken } from "../utils/analyst";
 import { money } from "../utils/currency";
 
-const NAME_KEY = "ms-analyst";
-const TOKEN_KEY = "ms-analyst-token";
-
-const store = {
-  get: (k) => {
-    try { return window.localStorage.getItem(k) || ""; } catch { return ""; }
-  },
-  set: (k, v) => {
-    try { window.localStorage.setItem(k, v); } catch { /* private mode: lasts for this page only */ }
-  },
-};
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : "—");
 const SEV_PILL = { critical: "pill-bad", high: "pill-warn" };
@@ -21,7 +11,8 @@ const ACCT_PILL = { active: "pill-muted", held: "pill-warn", closed: "pill-bad" 
 const EVENT_LABEL = {
   alert_created: "Alert raised", hold_placed: "Temporary hold placed", hold_confirmed: "Hold confirmed (already held)",
   hold_released: "Hold released", account_closed: "Account closed", alert_dismissed: "Dismissed as false alarm",
-  notice_created: "Customer notice prepared",
+  notice_created: "Customer notice prepared", payment_approve: "Payment approved", payment_deny: "Payment denied",
+  payment_investigate: "Payment under investigation",
 };
 const TABS = [{ id: "queue", label: "Queue" }, { id: "held", label: "Held accounts" }, { id: "activity", label: "Activity" }];
 
@@ -139,8 +130,8 @@ export default function AlertsPage({ onChanged }) {
   const [detail, setDetail] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [events, setEvents] = useState([]);
-  const [name, setName] = useState(() => store.get(NAME_KEY));
-  const [token, setToken] = useState(() => store.get(TOKEN_KEY));
+  const [name, setName] = useState(analystName.get);
+  const [token, setToken] = useState(analystToken.get);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -211,10 +202,10 @@ export default function AlertsPage({ onChanged }) {
       <div className="analyst-bar">
         <label htmlFor="analyst">Analyst</label>
         <input id="analyst" className="field-input" value={name} placeholder="Your name (required to act)"
-               maxLength={80} onChange={(e) => { setName(e.target.value); store.set(NAME_KEY, e.target.value); }} />
+               maxLength={80} onChange={(e) => { setName(e.target.value); analystName.set(e.target.value); }} />
         <label htmlFor="token">Token</label>
         <input id="token" type="password" className="field-input" value={token} placeholder="Only if the server sets one"
-               onChange={(e) => { setToken(e.target.value); store.set(TOKEN_KEY, e.target.value); }} />
+               onChange={(e) => { setToken(e.target.value); analystToken.set(e.target.value); }} />
         <span className="small text-tertiary">Demo: there is no login. Set MS_ANALYST_TOKEN on the server to require a token.</span>
       </div>
 

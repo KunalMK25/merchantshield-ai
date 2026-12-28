@@ -1,7 +1,8 @@
 import { compactMoney } from "../utils/currency";
 import { friendlyFeatureLabel } from "../utils/presentation";
 
-function ContributionBar({ contribution }) {
+// `calm`: the payment was allowed, so a push upwards is not a warning and gets no warning colour
+function ContributionBar({ contribution, calm }) {
   const isIncrease = contribution.direction === "increases_risk";
   const widthPct   = Math.min(50, Math.abs(contribution.magnitude) * 40 + 6);
 
@@ -10,16 +11,16 @@ function ContributionBar({ contribution }) {
       <div className="contribution-bar-label">
         <span>{friendlyFeatureLabel(contribution.feature)}</span>
         <span
-          className={`contribution-bar-direction ${isIncrease ? "contribution-increase" : "contribution-decrease"}`}
+          className={`contribution-bar-direction ${calm ? "" : isIncrease ? "contribution-increase" : "contribution-decrease"}`}
         >
-          {isIncrease ? "↑ increases risk" : "↓ decreases risk"}
+          {calm ? (isIncrease ? "slightly up" : "slightly down") : isIncrease ? "↑ increases risk" : "↓ decreases risk"}
         </span>
       </div>
       {/* Bar is visual only; label text above carries the meaning for AT */}
       <div className="contribution-bar-track" aria-hidden="true">
         <div className="contribution-bar-midline" />
         <div
-          className={`contribution-bar-fill ${isIncrease ? "increase" : "decrease"}`}
+          className={`contribution-bar-fill ${isIncrease ? "increase" : "decrease"}${calm ? " calm" : ""}`}
           style={{ width: `${widthPct}%` }}
         />
       </div>
@@ -28,7 +29,7 @@ function ContributionBar({ contribution }) {
 }
 
 // V2: Historical transaction timeline visualization
-function TransactionHistory({ payload }) {
+function TransactionHistory({ payload, calm }) {
   if (!payload || !payload.prior_transactions || payload.prior_transactions.length === 0) {
     return null;
   }
@@ -82,7 +83,7 @@ function TransactionHistory({ payload }) {
           style={{
             flex: 1,
             height: `${Math.max(10, ((currentTxn.amount - minAmount) / range) * 35)}px`,
-            backgroundColor: "var(--risk-high)",
+            backgroundColor: calm ? "var(--risk-low)" : "var(--risk-high)",
             borderRadius: 2,
             fontWeight: 600,
             title: formatCurrency(currentTxn.amount),
@@ -107,7 +108,7 @@ function TransactionHistory({ payload }) {
   );
 }
 
-export default function ExplanationPanel({ explanation, isLoading, payload }) {
+export default function ExplanationPanel({ explanation, isLoading, payload, calm }) {
   if (isLoading) {
     return (
       <div className="panel" aria-busy="true" aria-label="Explanation loading">
@@ -151,7 +152,7 @@ export default function ExplanationPanel({ explanation, isLoading, payload }) {
 
       <div className="panel-body">
         {/* V2: Transaction history timeline */}
-        <TransactionHistory payload={payload} />
+        <TransactionHistory payload={payload} calm={calm} />
 
         {/* V2: Cold-start contextual signal (NOT a SHAP contribution) */}
         {explanation.cold_start_context && (
@@ -191,7 +192,7 @@ export default function ExplanationPanel({ explanation, isLoading, payload }) {
             {explanation.reasons.map((r, i) => (
               <li key={i} className="reason-item">
                 <span className="reason-bullet" aria-hidden="true" />
-                <span>{r}</span>
+                <span>{calm ? r.replace(/,? (which )?(increased|decreased) risk$/, "") : r}</span>
               </li>
             ))}
           </ul>
@@ -202,7 +203,7 @@ export default function ExplanationPanel({ explanation, isLoading, payload }) {
           <>
             <div className="factor-section-title">Feature contributions</div>
             {topContributions.map(c => (
-              <ContributionBar key={c.feature} contribution={c} />
+              <ContributionBar key={c.feature} contribution={c} calm={calm} />
             ))}
           </>
         )}
@@ -210,7 +211,7 @@ export default function ExplanationPanel({ explanation, isLoading, payload }) {
         <p className="explanation-disclaimer">
           Bars show how much each factor pushed the model's estimate up or down
           for this specific transaction — not a general rule about what always
-          matters most.
+          matters most.{calm && " This payment was allowed, so none of them is a warning."}
         </p>
       </div>
     </div>

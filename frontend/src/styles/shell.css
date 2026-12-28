@@ -93,11 +93,30 @@
 .payment-panel { padding: 20px 2px 0; } .payment-panel > p { margin: 0 0 14px; color: var(--text-secondary); max-width: 76ch; }
 .reasons, .checks { list-style: none; margin: 0; padding: 0; }
 .reasons li { display: grid; grid-template-columns: minmax(0, 1fr) 90px minmax(80px, 260px); gap: 16px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
-.reasons .raises { --tone: var(--risk-critical); } .reasons .lowers { --tone: var(--risk-low); }
+/* A push upwards takes the colour of the payment itself, so red only shows on a stopped one */
+.reasons .lowers { --tone: var(--risk-low); } .reasons.calm li { --tone: var(--text-tertiary); grid-template-columns: minmax(0, 1fr) auto; color: var(--text-secondary); }
 .reasons em { font-style: normal; font-size: 13px; color: var(--tone); } .reasons i { height: 8px; background: var(--surface-raised); } .reasons b { display: block; height: 100%; background: var(--tone); }
 .checks li { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 16px; padding: 11px 0; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); }
 .checks strong { color: var(--text-primary); font-weight: 600; } .checks em { font-style: normal; color: var(--risk-low); }
 .checks .found strong, .checks .found em { color: var(--tone); }
+.payment-panel h2 { margin: 26px 0 8px; font-size: 17px; font-weight: 600; }
+.small-print { margin-top: 20px; border-top: 1px solid var(--border-subtle); } .small-print summary { padding: 14px 0; cursor: pointer; color: var(--text-secondary); } .small-print p { margin: 0 0 12px; color: var(--text-secondary); max-width: 76ch; }
+.scale { margin: 6px 0 0; } .scale-bar { position: relative; display: flex; gap: 2px; height: 10px; } .scale-bar i { background: var(--tone); opacity: .5; }
+.scale-bar b { position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; background: var(--text-primary); box-shadow: 0 0 0 2px var(--bg); }
+.scale-marks { position: relative; height: 20px; margin-top: 8px; font-size: 13px; color: var(--text-tertiary); } .scale-marks span { position: absolute; white-space: nowrap; }
+
+/* ── Human review ────────────────────────────────────────────────── */
+.review-box { position: sticky; bottom: -32px; z-index: 2; margin: 28px -32px -32px; padding: 14px 32px 18px; border-top: 1px solid var(--tone); background: var(--surface); }
+.review-now { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 10px; color: var(--text-secondary); overflow-wrap: anywhere; } .review-now strong { color: var(--text-primary); } .review-now b { color: var(--tone); }
+.review-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: 12px; align-items: end; }
+.review-form label span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--text-tertiary); } .review-form .field-input { width: 100%; min-height: 44px; }
+.review-keys { display: flex; gap: 8px; }
+.review-keys button { min-height: 44px; padding: 0 16px; border: 1px solid var(--tone); background: none; color: var(--tone); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.review-keys button:hover:not(:disabled) { background: var(--tone); color: var(--bg); } .review-keys button:disabled { opacity: .4; cursor: not-allowed; }
+.review-box p { margin: 10px 0 0; font-size: 14px; color: var(--text-secondary); } .review-box p.tone-bad { color: var(--tone); }
+.review-count { margin-top: 18px; }
+.review-row .why { padding-left: 14px; }
+.review-row { grid-template-columns: 54px minmax(0, 1.6fr) 100px minmax(0, 1.4fr) minmax(0, 1.4fr) 130px; }
 .compare .odd td, .compare .odd th { color: var(--risk-medium); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px 24px; margin: 0; }
 .facts dt { color: var(--text-tertiary); font-size: 13px; } .facts dd { margin: 2px 0 0; font-weight: 550; overflow-wrap: anywhere; }
@@ -151,6 +170,9 @@
   .payment { width: 100vw; height: 100dvh; padding: 0 16px 24px; border-width: 0; border-top-width: 4px; }
   .story { padding: 48px 10px 14px; } .tiles, .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .reasons li { grid-template-columns: minmax(0, 1fr) auto; } .reasons i { grid-column: 1 / -1; }
+  .review-box { position: static; margin: 24px -16px -24px; padding: 16px; } .review-form { grid-template-columns: minmax(0, 1fr); } .review-form .field-input { font-size: 16px; }
+  .review-keys { flex-wrap: wrap; } .review-keys button { flex: 1; } .review-row { grid-template-columns: 44px minmax(0, 1fr) auto; } .review-row .why { padding-left: 0; }
+  .scale-marks { display: flex; flex-wrap: wrap; gap: 0 12px; height: auto; } .scale-marks span { position: static; }
   .checks li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; } .checks span { grid-column: 1 / -1; grid-row: 2; }
   .hero-head.board { padding: 22px 18px; }
   .hero-head { grid-template-columns: minmax(0, 1fr); } .hero-seal { display: none; }

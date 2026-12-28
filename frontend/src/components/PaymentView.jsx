@@ -5,6 +5,7 @@ import { money } from "../utils/currency";
 import { modelName, percent } from "../utils/names";
 import { METHOD, actionLabel, clock, flagName, kindName, kindOf, toneOf, words } from "../utils/verdict";
 import ErrorBanner from "./ErrorBanner";
+import ReviewBox from "./ReviewBox";
 import StoryScene from "./StoryScene";
 
 const Fact = ({ name, children }) => <div><dt>{name}</dt><dd>{children}</dd></div>;
@@ -26,17 +27,52 @@ function why(p) {
   return `The model scored it ${p.score} out of 100, well under the alert line of ${cut}.`;
 }
 
+// What a payment is judged on, with a plain verdict for each
+function criteria(p) {
+  const matched = p.checks.filter((c) => c.found).map((c) => flagName(c.id));
+  return [
+    { name: "Attack rules", text: matched.length ? `Matched: ${matched.join(", ")}` : "None of the five attacks matched", state: matched.length ? "Found" : "Fine", tone: matched.length ? toneOf(p) : "ok" },
+    ...p.usual.map((u) => {
+      const now = u.money ? money(u.now) : u.now, usual = u.money ? money(u.usual) : u.usual;
+      return { name: u.what, text: usual && usual !== now ? `${now}, usually ${usual}` : now, state: u.odd ? "Unusual" : "Fine", tone: u.odd ? "mid" : "ok" };
+    }),
+  ];
+}
+
+function Scale({ p }) {
+  const cut = Math.round(p.record.threshold * 100);
+  return (
+    <div className="scale" role="img" aria-label={`Risk score ${p.score} on a scale of 0 to 100. Alerts start at ${cut}, payments are stopped from 80.`}>
+      <div className="scale-bar"><i style={{ width: "15%" }} className="tone-ok" /><i style={{ width: "65%" }} className="tone-mid" /><i style={{ width: "20%" }} className="tone-bad" /><b style={{ left: `${p.score}%` }} /></div>
+      <div className="scale-marks"><span style={{ left: 0 }}>Allowed</span><span style={{ left: "15%" }}>Watched</span><span style={{ left: `${cut}%` }}>Extra check, from {cut}</span><span style={{ left: "80%" }}>Stopped, from 80</span></div>
+    </div>
+  );
+}
+
+// The colour follows the score, not the direction: a push that left the score near zero is not a warning.
 function Reasons({ p }) {
-  const most = Math.max(...p.reasons.map((r) => r.share), 0.01);
+  const most = Math.max(...p.reasons.map((r) => r.share), 0.01), low = p.score < 15;
+  const list = (
+    <ul className={`reasons${low ? " calm" : ""}`}>{p.reasons.map((r) => (
+      <li key={r.text} className={r.raises ? "raises" : "lowers"}>
+        <span>{r.text}</span><em>{low ? (r.raises ? "slightly up" : "slightly down") : r.raises ? "raises risk" : "lowers risk"}</em>
+        {!low && <i><motion.b initial={{ width: 0 }} animate={{ width: `${(r.share / most) * 100}%` }} transition={{ duration: 0.6 }} /></i>}
+      </li>))}
+    </ul>
+  );
   return (
     <>
-      <p>{why(p)} These facts moved the score most.</p>
-      <ul className="reasons">{p.reasons.map((r) => (
-        <li key={r.text} className={r.raises ? "raises" : "lowers"}>
-          <span>{r.text}</span><em>{r.raises ? "raises risk" : "lowers risk"}</em>
-          <i><motion.b initial={{ width: 0 }} animate={{ width: `${(r.share / most) * 100}%` }} transition={{ duration: 0.6 }} /></i>
-        </li>))}
-      </ul>
+      <p>{why(p)}</p>
+      <Scale p={p} />
+      <h2>What it was checked for</h2>
+      <ul className="checks">{criteria(p).map((c) => <li key={c.name} className={c.tone === "ok" ? "" : `found tone-${c.tone}`}><strong>{c.name}</strong><span>{c.text}</span><em>{c.state}</em></li>)}</ul>
+      {low ? (
+        <details className="small-print">
+          <summary>Small details the model also looked at</summary>
+          <p>None of these is a warning. All signals together give a fraud chance of only {percent(p.record.probability)}, and an alert needs {percent(p.record.threshold)}.</p>
+          {list}
+        </details>
+      ) : <><h2>What moved the score most</h2>{list}</>}
     </>
   );
 }
@@ -86,13 +122,14 @@ function panels(p) {
     ["why", "Risk score", `${p.score} out of 100`, toneOf(p), Reasons],
     ["attacks", "Attacks", found ? `${found} found` : "None found", found ? toneOf(p) : "ok", Checks],
     ["drift", "Drift", odd ? `${odd} unlike usual` : "Like their usual", odd ? "mid" : "ok", Drift],
-    ["alerts", "Alerts", p.alert ? `${p.alert.severity[0].toUpperCase()}${p.alert.severity.slice(1)}, on the account` : "None", p.alert ? (p.alert.severity === "critical" ? "bad" : "mid") : "ok", Alert],
+    ["alerts", "Alerts", p.alert ? `${p.alert.severity[0].toUpperCase()}${p.alert.severity.slice(1)}, on the account` : "None", p.alert ? (p.alert.severity === "critical" && toneOf(p) === "bad" ? "bad" : "mid") : "ok", Alert],
     ["record", "Record", actionLabel(p), toneOf(p), Record],
   ];
 }
 
-// One payment, over the whole page. `onStep(-1 | 1)` moves through the list it was opened from.
-export default function PaymentView({ id, onClose, onStep }) {
+// One payment, over the whole page. `onStep(-1 | 1)` moves through the list it was opened from. A yellow or red
+// one ends with the human decision: `review` is the one made so far, `onDecided` runs after a new one.
+export default function PaymentView({ id, onClose, onStep, review, onDecided }) {
   const ref = useRef(null);
   const [state, setState] = useState({ p: null, error: null });
   const [open, setOpen] = useState("why");
@@ -107,7 +144,7 @@ export default function PaymentView({ id, onClose, onStep }) {
   return (
     <dialog ref={ref} className={`payment tone-${p ? toneOf(p) : "none"}`} aria-label="Payment details" onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => e.target === ref.current && onClose()}
-      onKeyDown={(e) => { if (e.key === "ArrowLeft") onStep(-1); if (e.key === "ArrowRight") onStep(1); }}>
+      onKeyDown={(e) => { if (e.target.matches("input")) return; if (e.key === "ArrowLeft") onStep(-1); if (e.key === "ArrowRight") onStep(1); }}>
       <div className="payment-bar">
         <button type="button" className="btn btn-ghost" onClick={() => onStep(-1)}>Previous</button>
         <button type="button" className="btn btn-ghost" onClick={() => onStep(1)}>Next</button>
@@ -129,6 +166,7 @@ export default function PaymentView({ id, onClose, onStep }) {
           <AnimatePresence mode="wait" initial={false}>
             <motion.section key={`${p.id}-${open}`} id="payment-panel" role="tabpanel" aria-labelledby={`tab-${open}`} className="payment-panel" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}><Panel p={p} /></motion.section>
           </AnimatePresence>
+          {toneOf(p) !== "ok" && <ReviewBox key={p.id} payment={p} review={review} onDecided={onDecided} />}
         </>
       )}
     </dialog>

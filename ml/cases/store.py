@@ -6,7 +6,8 @@ THE RULE THIS MODULE EXISTS TO ENFORCE
 The system only recommends. Monitoring creates alerts; it never touches an account.
 An account changes state only through an explicit action by a named person (hold,
 release, close), each in one database transaction together with its notice and audit
-events, so a failure can never leave a half-applied decision.
+events, so a failure can never leave a half-applied decision. The same goes for payments: the
+system holds one back, a named person approves it, denies it or keeps investigating.
 
 Account lifecycle:  active --hold--> held --release--> active
                                      held --close---> closed (final)
@@ -56,6 +57,13 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts (status, severity, day);
 CREATE INDEX IF NOT EXISTS idx_events_customer ON events (customer_id, id);
 """
+
+PAYMENT_DECISIONS = ("approve", "deny", "investigate")
+REVIEWS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS payment_reviews (
+    payment_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, decision TEXT NOT NULL,
+    decided_by TEXT NOT NULL, decided_at TEXT NOT NULL, note TEXT
+)"""
 
 
 class CaseError(RuntimeError):
@@ -267,7 +275,28 @@ class CaseStore:
                 "closed_accounts": one("SELECT COUNT(*) FROM accounts WHERE status='closed'"),
             }
 
+    def payment_reviews(self) -> list:
+        with self._read() as conn:
+            conn.execute(REVIEWS_SCHEMA)      # new nightly results may bring a file without this table
+            return [dict(r) for r in conn.execute("SELECT * FROM payment_reviews ORDER BY decided_at DESC, rowid DESC")]
+
     # ------------------------------------------------------------- actions
+    def review_payment(self, payment_id, customer_id, decision, decided_by, note="") -> dict:
+        """A person's decision on one payment. It can be changed later; the audit trail keeps every step."""
+        actor, note = _actor(decided_by), _note(note, required=False)
+        if decision not in PAYMENT_DECISIONS:
+            raise ValueError(f"Decision must be one of: {', '.join(PAYMENT_DECISIONS)}.")
+        with self._tx() as conn:
+            conn.execute(REVIEWS_SCHEMA)
+            find = lambda: conn.execute("SELECT * FROM payment_reviews WHERE payment_id = ?", (payment_id,)).fetchone()
+            before = find()
+            if before and before["decision"] == decision:
+                raise Conflict(f"{before['decided_by']} already made this decision on {payment_id}.")
+            conn.execute("INSERT OR REPLACE INTO payment_reviews VALUES (?,?,?,?,?,?)",
+                         (payment_id, customer_id, decision, actor, _now(), note))
+            self._event(conn, actor, f"payment_{decision}", customer_id, None, payment_id=payment_id, note=note)
+            return dict(find())
+
     def hold(self, alert_id, decided_by, note="") -> dict:
         actor, note = _actor(decided_by), _note(note, required=False)
         with self._tx() as conn:

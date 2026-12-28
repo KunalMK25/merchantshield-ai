@@ -1,16 +1,21 @@
+import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 
-const NAV = [["live", "Live"], ["evaluate", "Score a payment"], ["hero", "Daily hero"], ["info", "Information"]];
+const NAV = [["live", "Live"], ["evaluate", "Score a payment"], ["hero", "Daily hero"], ["info", "Information"], ["review", "Human review"]];
 
-export default function TopBar({ view, onNavigate, theme, onToggleTheme, status, alertCount = 0 }) {
+export default function TopBar({ view, onNavigate, theme, onToggleTheme, status, alertCount = 0, waiting = 0 }) {
+  const nav = useRef(null);
+  // On a phone the tabs scroll sideways, so bring the open one into view
+  useEffect(() => { const n = nav.current, on = n.querySelector(".active"); if (on) n.scrollLeft = on.offsetLeft - n.offsetLeft - (n.clientWidth - on.offsetWidth) / 2; }, [view]);
   return (
     <header className="topbar">
       <div className="brand-name">Merchant Shield AI</div>
-      <nav className="nav" aria-label="Main">
+      <nav ref={nav} className="nav" aria-label="Main">
         {NAV.map(([id, label]) => (
           <button key={id} type="button" className={`nav-item${view === id ? " active" : ""}`} aria-current={view === id ? "page" : undefined}
             onClick={() => onNavigate(id)}>
             {label}
+            {id === "review" && waiting > 0 && <span className="nav-badge" aria-label={`${waiting} payments waiting for a decision`}>{waiting}</span>}
             {id === "info" && alertCount > 0 && <span className="nav-badge" aria-label={`${alertCount} open alerts`}>{alertCount}</span>}
             {view === id && <motion.span className="nav-line" layoutId="nav-line" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
           </button>

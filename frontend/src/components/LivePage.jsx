@@ -14,7 +14,7 @@ const SPEEDS = [[3, "Slow"], [10, "Normal"], [60, "Fast"]];     // payments a se
 const NONE = [];
 const indexesOf = (rows, all) => { const keep = new Set(rows); return new Set(all.flatMap((p, i) => (keep.has(p) ? [i] : []))); };
 
-export default function LivePage({ openId, onOpen }) {
+export default function LivePage({ openId, onOpen, reviews, onReviewed }) {
   const { data: day, error } = useLoad(api.getLivePayments);
   const [filter, setFilter] = useState(NO_FILTER);
   const [playing, setPlaying] = useState(!prefersStill());
@@ -63,7 +63,7 @@ export default function LivePage({ openId, onOpen }) {
         </div>
       </div>
       {payments.length > 0 && <PaymentList payments={payments} rows={rows} filter={filter} onFilter={setFilter} onOpen={onOpen} />}
-      {openId && <PaymentView id={openId} onClose={() => onOpen(null)} onStep={step} />}
+      {openId && <PaymentView id={openId} onClose={() => onOpen(null)} onStep={step} review={reviews[openId]} onDecided={onReviewed} />}
     </div>
   );
 }
