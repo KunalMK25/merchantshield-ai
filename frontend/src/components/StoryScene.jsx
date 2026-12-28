@@ -1,10 +1,11 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { money } from "../utils/currency";
-import { attackSteps, short } from "../utils/summary";
+import { attackSteps } from "../utils/summary";
 import { TONE, kindOf, toneOf } from "../utils/verdict";
 
 const PLAIN = "#e9ecf0";
+const short = (id) => (id && id.length > 18 ? `${id.slice(0, 16)}…` : id || "");
 
 function Track({ points, color, from, time, dashed }) {
   const d = points.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");

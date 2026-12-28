@@ -4,8 +4,6 @@ import { money } from "./currency";
 import { count, percent } from "./names";
 import { METHOD, kindName, kindOf, toneOf, words } from "./verdict";
 
-export const short = (id) => (id && id.length > 18 ? `${id.slice(0, 16)}…` : id || "");
-
 // What gave an attack away, in three steps. The animation shows the same ones.
 export function attackSteps(kind, p) {
   const s = p.session, amount = money(p.amount);
@@ -16,7 +14,7 @@ export function attackSteps(kind, p) {
     copied_payment: ["A payment with this reference had already gone through.", `Then ${amount} was sent with the same reference.`, "A reference should be used only once, so this looks like a copy."],
     fake_request: ["The customer had just made a real payment.", `Minutes later ${p.to} asked for ${amount}.`, "The customer has never paid them before, so the request may be fake."],
     unsafe_redirect: ["The payment should finish on a known payment page.", `It finished on ${s.page || "an unknown page"} instead.`, "A look-alike page can steal the payment or its details."],
-    device_switch: [`The payment was started on ${short(s.started_on) || "one device"}.`, `It was finished on ${short(s.finished_on)}.`, "Someone else may have taken over in the middle."],
+    device_switch: [`The payment was started on ${s.started_on || "one device"}.`, `It was finished on ${s.finished_on}.`, "Someone else may have taken over in the middle."],
   }[kind];
 }
 
