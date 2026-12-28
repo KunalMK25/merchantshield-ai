@@ -1,10 +1,10 @@
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { money } from "../utils/currency";
+import { attackSteps, short } from "../utils/summary";
 import { TONE, kindOf, toneOf } from "../utils/verdict";
 
 const PLAIN = "#e9ecf0";
-const short = (id) => (id && id.length > 18 ? `${id.slice(0, 16)}…` : id || "");
 
 function Track({ points, color, from, time, dashed }) {
   const d = points.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join("");
@@ -50,37 +50,36 @@ function Gate({ at: [x, y], tone, score, from }) {
 function scene(kind, p, narrow) {
   const w = narrow ? 420 : 960, h = narrow ? 330 : 290, mid = narrow ? 165 : 140;
   const a = [narrow ? 62 : 90, mid], gate = [narrow ? 262 : 640, mid], b = [narrow ? 364 : 860, mid], x = [narrow ? 160 : 350, narrow ? 70 : 62], low = [x[0], mid + (narrow ? 82 : 76)];
-  const s = p.session, tone = toneOf(p), to = short(p.to), amount = money(p.amount);
+  const s = p.session, tone = toneOf(p), to = short(p.to);
   const stopAt = [gate[0] - 33, mid], after = [gate[0] + 33, mid];
   const base = { w, h, gate, exit: [after, [b[0] - 11, mid]] };
   const pay = (points, color, from, time = 1) => [<Track key={`t${from}`} points={points} color={color} from={from} time={time} />, <Pulse key={`p${from}`} points={points} color={color} from={from} time={time} />];
   const me = <Spot key="me" at={a} title="Customer" detail={short(p.customer)} />;
   const end = (title = "Receiver", detail = to, color) => <Spot key="end" at={b} title={title} detail={detail} color={color} />;
   const bad = TONE[tone];      // yellow while it is only questioned, red once it is stopped
-  const wasAmount = s.first_amount != null && Math.abs(s.first_amount - p.amount) > 0.01, wasReceiver = s.first_receiver && s.first_receiver !== p.to;
+  const wasReceiver = s.first_receiver && s.first_receiver !== p.to;
 
   switch (kind) {
     case "changed_midway": return { ...base, score: 2.2, parts: [pay([a, x], PLAIN, 0.2, 0.7), pay([x, stopAt], bad, 1.2, 0.9), me,
       <Spot key="x" at={x} title="Changed on the way" color={bad} from={0.8} alarm below={false} />, end("Would reach", to, wasReceiver ? bad : PLAIN)],
-      steps: [`The customer first saw ${money(s.first_amount ?? p.amount)}${s.first_receiver ? ` to ${s.first_receiver}` : ""}.`,
-        `By the end it was ${amount} to ${p.to}.`, wasReceiver && wasAmount ? "Both the receiver and the amount were changed." : wasReceiver ? "The receiver was changed." : "The amount was changed."] };
+      steps: attackSteps(kind, p) };
     case "copied_payment": {
       const second = [[a[0], mid + 16], [gate[0] - 33, mid + 16]];
       return { ...base, score: 2.6, parts: [pay([a, stopAt], PLAIN, 0.2, 0.8), <Track key="first" points={[after, b]} color={PLAIN} from={1} time={0.4} />, pay(second, bad, 1.6, 0.9),
         <Spot key="copy" at={low} title="Same reference again" detail={s.reference} color={bad} from={1.6} />, me, end()],
-        steps: ["A payment with this reference had already gone through.", `Then ${amount} was sent with the same reference.`, "A reference should be used only once, so this looks like a copy."] };
+        steps: attackSteps(kind, p) };
     }
     case "fake_request": return { ...base, score: 2.6, parts: [<Track key="ask" points={[low, a]} color={bad} from={0.3} dashed />, <Pulse key="askp" points={[low, a]} color={bad} from={0.3} time={0.9} />, pay([a, stopAt], bad, 1.5, 0.9), me,
       <Spot key="x" at={low} title="Asks for money" detail={to} color={bad} alarm />, end("Same person", to, bad)],
-      steps: ["The customer had just made a real payment.", `Minutes later ${p.to} asked for ${amount}.`, "The customer has never paid them before, so the request may be fake."] };
+      steps: attackSteps(kind, p) };
     case "unsafe_redirect": return { ...base, score: 2.3, parts: [<Track key="right" points={[a, x, stopAt]} color="#59606b" from={0} dashed />, pay([a, low], bad, 0.4, 0.8), pay([low, stopAt], bad, 1.3, 0.8), me,
       <Spot key="ok" at={x} title="Known payment page" color="#aab1bb" below={false} />, <Spot key="x" at={low} title="Unknown page" detail={s.page} color={bad} from={0.9} alarm />, end()],
-      steps: ["The payment should finish on a known payment page.", `It finished on ${s.page || "an unknown page"} instead.`, "A look-alike page can steal the payment or its details."] };
+      steps: attackSteps(kind, p) };
     case "device_switch": return { ...base, score: 2.6, parts: [pay([a, x], PLAIN, 0.2, 0.7), <Track key="hop" points={[x, low]} color={bad} from={1} dashed />, pay([low, stopAt], bad, 1.5, 0.9), me,
       <Spot key="one" at={x} title="Started here" detail={null} square below={false} />, <Spot key="two" at={low} title="Finished on another device" detail={short(s.finished_on)} color={bad} from={1} square alarm />, end()],
-      steps: [`The payment was started on ${short(s.started_on) || "one device"}.`, `It was finished on ${short(s.finished_on)}.`, "Someone else may have taken over in the middle."] };
+      steps: attackSteps(kind, p) };
     default: return { ...base, score: 1.2, parts: [pay([a, stopAt], PLAIN, 0.2, 1), me, end()],
-      steps: [`${amount} goes from ${p.customer} to ${p.to}.`, "The model and the five attack rules check it.", tone === "ok" ? "Nothing looks out of place, so it carries on." : "Something looks out of place, so it waits."] };
+      steps: [`${money(p.amount)} goes from ${p.customer} to ${p.to}.`, "The model and the five attack rules check it.", tone === "ok" ? "Nothing looks out of place, so it carries on." : "Something looks out of place, so it waits."] };
   }
 }
 

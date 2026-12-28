@@ -86,7 +86,8 @@ Merchant Shield AI joins these ideas in one open system:
 **Live payments.** The whole day flows across the screen, and every payment can be filtered and opened. Green is allowed,
 yellow is in between, red is stopped.
 
-**Payment story.** Opening a payment plays a short animation of what happened, then shows its score, attack checks, what
+**Payment story.** Every payment opens with a summary in plain sentences: what happened, whether it is normal for this
+customer, how risky it is and why, and what was decided. Below it, a short animation shows what happened, followed by its score, attack checks, what
 was unusual, account alerts and record. Red appears only on a payment that was stopped.
 
 **Human review.** Every yellow and red payment waits here for a person, riskiest first. They open it, look at the evidence

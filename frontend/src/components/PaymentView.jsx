@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { api, ApiError } from "../api/client";
 import { money } from "../utils/currency";
 import { modelName, percent } from "../utils/names";
+import { summarise } from "../utils/summary";
 import { METHOD, actionLabel, clock, flagName, kindName, kindOf, toneOf, words } from "../utils/verdict";
 import ErrorBanner from "./ErrorBanner";
 import ReviewBox from "./ReviewBox";
@@ -127,9 +128,10 @@ function panels(p) {
   ];
 }
 
-// One payment, over the whole page. `onStep(-1 | 1)` moves through the list it was opened from. A yellow or red
-// one ends with the human decision: `review` is the one made so far, `onDecided` runs after a new one.
-export default function PaymentView({ id, onClose, onStep, review, onDecided }) {
+// One payment, over the whole page. `onStep(-1 | 1)` moves through the list it was opened from and `payments`
+// is the whole day, for the summary. A yellow or red one ends with the human decision: `review` is the one made
+// so far, `onDecided` runs after a new one.
+export default function PaymentView({ id, onClose, onStep, payments, review, onDecided }) {
   const ref = useRef(null);
   const [state, setState] = useState({ p: null, error: null });
   const [open, setOpen] = useState("why");
@@ -157,6 +159,9 @@ export default function PaymentView({ id, onClose, onStep, review, onDecided }) 
             <h1>{headline(p)}</h1>
             <p><strong>{money(p.amount)}</strong> from {p.customer} to {p.to}, {clock(p.time)}, {METHOD[p.method] || p.method}, {words(p.category)}</p>
           </header>
+          <section className="summary" aria-label="Summary">
+            {summarise(p, payments, review).map((part) => <div key={part.title}><h2>{part.title}</h2><p>{part.text}</p></div>)}
+          </section>
           <StoryScene payment={p} />
           <div className="tiles" role="tablist" aria-label="About this payment">
             {tiles.map(([key, name, value, tone]) => (

@@ -35,7 +35,7 @@ const SHOTS = [
   { file: "drift.png", route: "info/drift", height: 1000 },
   { file: "alerts.png", route: "info/alerts", height: 1000 },
   { file: "human-review.png", route: "review", height: 900 },
-  { file: "decision.png", route: "review", height: 1000, run: `document.querySelector('.review-row').click(); setTimeout(() => { ${press("Risk score")}; }, 1500); setTimeout(() => document.querySelector('.payment').scrollTo(0, 430), 2300)`, after: 5000 },
+  { file: "decision.png", route: "review", height: 1000, run: `document.querySelector('.review-row').click(); setTimeout(() => { ${press("Risk score")}; }, 1500); setTimeout(() => document.querySelector('.tiles').scrollIntoView({ block: 'center' }), 2300)`, after: 5000 },
 ];
 
 async function main() {

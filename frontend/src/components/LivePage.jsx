@@ -63,7 +63,7 @@ export default function LivePage({ openId, onOpen, reviews, onReviewed }) {
         </div>
       </div>
       {payments.length > 0 && <PaymentList payments={payments} rows={rows} filter={filter} onFilter={setFilter} onOpen={onOpen} />}
-      {openId && <PaymentView id={openId} onClose={() => onOpen(null)} onStep={step} review={reviews[openId]} onDecided={onReviewed} />}
+      {openId && <PaymentView id={openId} onClose={() => onOpen(null)} onStep={step} payments={payments} review={reviews[openId]} onDecided={onReviewed} />}
     </div>
   );
 }

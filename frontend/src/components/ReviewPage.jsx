@@ -55,7 +55,7 @@ export default function ReviewPage({ reviews, onReviewed }) {
           </button></li>
         ))}
       </ul>
-      {openId && <PaymentView id={openId} onClose={() => setOpenId(null)} onStep={step} review={reviews[openId]} onDecided={decided} />}
+      {openId && <PaymentView id={openId} onClose={() => setOpenId(null)} onStep={step} payments={day.payments} review={reviews[openId]} onDecided={decided} />}
     </>
   );
 }
